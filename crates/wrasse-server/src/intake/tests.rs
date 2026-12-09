@@ -453,3 +453,25 @@ fn should_report_store_failures_while_uploading() {
     fixture.meta.set_failing(true);
     assert_eq!(fixture.put("att_1", b"png").unwrap_err().status(), 503);
 }
+
+#[test]
+fn should_finish_a_report_whose_last_mark_landed_without_the_move_to_new() {
+    // Both rows marked with the report still uploading is where two racing uploads that each
+    // judged completion on a stale snapshot, or a last upload whose move to `new` failed, would
+    // leave the report; the device's next upload or retry must finish it.
+    let fixture = Fixture::new();
+    fixture.create(&report_body()).unwrap();
+    let marked = at("2026-12-09T10:02:00Z");
+    block_on(fixture.meta.mark_uploaded(REPORT_ID, "att_1", marked)).unwrap();
+    block_on(fixture.meta.mark_uploaded(REPORT_ID, "att_2", marked)).unwrap();
+    assert_eq!(fixture.stored().status, ReportStatus::Uploading);
+    fixture.clock.set(at("2026-12-09T10:05:00Z"));
+    let retried = fixture.put("att_2", b"logs").unwrap();
+    assert_eq!(retried.status, ReportStatus::New);
+    let stored = fixture.stored();
+    assert_eq!(
+        (stored.status, stored.updated_at),
+        (ReportStatus::New, at("2026-12-09T10:05:00Z"))
+    );
+    assert_eq!(fixture.blobs.keys(), Vec::<String>::new());
+}

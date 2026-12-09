@@ -379,31 +379,37 @@ pub async fn put_attachment(
         attachment_id: attachment_id.to_owned(),
         status,
     };
-    if attachment.uploaded_at.is_some() {
-        return Ok(stored(ReportStatus::Uploading));
+    if attachment.uploaded_at.is_none() {
+        if actual != attachment.bytes {
+            return Err(invalid(
+                "body",
+                format!(
+                    "is {actual} bytes, but the report declared {} for {attachment_id}; send the file the report describes",
+                    attachment.bytes
+                ),
+            ));
+        }
+        let blob = Blob {
+            bytes,
+            mime: attachment.mime.clone(),
+        };
+        server.blobs.put(&attachment.blob_key, blob).await?;
+        meta.mark_uploaded(report_id, attachment_id, server.clock.now())
+            .await?;
     }
-    if actual != attachment.bytes {
-        return Err(invalid(
-            "body",
-            format!(
-                "is {actual} bytes, but the report declared {} for {attachment_id}; send the file the report describes",
-                attachment.bytes
-            ),
-        ));
-    }
-    let now = server.clock.now();
-    let blob = Blob {
-        bytes,
-        mime: attachment.mime.clone(),
-    };
-    server.blobs.put(&attachment.blob_key, blob).await?;
-    meta.mark_uploaded(report_id, attachment_id, now).await?;
-    let is_last = attachments
+    // Completion is judged on the rows as stored now, after this upload's mark, not on the
+    // snapshot read above: two uploads racing on one report each mark before they read, so the
+    // later reader always sees both. A retry of an upload that is already stored runs this
+    // too, so a report whose last mark landed but whose move to `new` failed is finished by
+    // the device's retry rather than left uploading.
+    let is_complete = meta
+        .attachments(report_id)
+        .await?
         .iter()
-        .all(|row| row.id == attachment_id || row.uploaded_at.is_some());
-    if is_last {
+        .all(|row| row.uploaded_at.is_some());
+    if is_complete {
         report.status = ReportStatus::New;
-        report.updated_at = now;
+        report.updated_at = server.clock.now();
         meta.replace_report(&report).await?;
     }
     Ok(stored(report.status))

@@ -34,6 +34,10 @@ ports from part 1.
     the report is complete or reduced.
   - It stores the bytes with the declared MIME type. An attachment already stored returns
     `200` without writing again. The last one moves the report to `new`.
+  - It judges completion on the rows as stored after its own mark, not on its first read,
+    and a retry of a stored attachment judges it again. Two uploads racing on one report
+    therefore cannot both miss the move to `new`, and a move to `new` that failed is
+    finished by the device's retry (Codex review on PR #27).
 - **`MemoryMetaStore` additions.** It gains tester rows, the rate-limit query and
   `hide_next_report_reads`, which simulates a concurrent insert so the race between the
   existence check and the insert is tested.
@@ -44,8 +48,8 @@ ports from part 1.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 52 unit tests and 19 migration tests pass |
-| `make ci-rs` | passes; `wrasse-server` 1107 of 1107 lines covered (floor 100%) |
+| `cargo test -p wrasse-server` | 53 unit tests and 19 migration tests pass |
+| `make ci-rs` | passes; `wrasse-server` 1108 of 1108 lines covered (floor 100%) |
 | `make ci-deps DEP_AGE_BASE=origin/main` | 7 added versions, all at least 72 h old |
 
 ## Not verified
