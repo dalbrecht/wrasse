@@ -145,6 +145,21 @@ impl ServerError {
         }
     }
 
+    /// What the host may log about this error. A client error's message can quote the client's
+    /// own input (serde names the bad value of an enum field, which may be an email or a token),
+    /// and that input hasn't been redacted yet, so only the code and the field name go to the
+    /// log. A store failure's cause is the server's own text and is logged in full.
+    #[must_use]
+    pub fn to_log(&self) -> Value {
+        match self {
+            Self::Store(error) => json!({ "code": self.code(), "cause": error.to_string() }),
+            _ => match self.field() {
+                Some(field) => json!({ "code": self.code(), "field": field }),
+                None => json!({ "code": self.code() }),
+            },
+        }
+    }
+
     /// The JSON body sent to the client. A store failure's cause stays out of it (it may name
     /// tables or bindings) and goes to the host's log through [`std::fmt::Display`] instead.
     #[must_use]
@@ -277,6 +292,26 @@ mod tests {
         assert!(!body.contains("no such table"), "{body}");
         assert!(body.contains("retry in a minute"));
         assert!(error.to_string().contains("no such table"));
+    }
+
+    #[test]
+    fn should_log_a_client_error_without_the_client_input_it_quotes() {
+        let quoted = ServerError::from(
+            wrasse_core::report::FeedbackReport::from_json(r#"{"severity":"ada@example.com"}"#)
+                .unwrap_err(),
+        );
+        assert!(quoted.to_string().contains("ada@example.com"));
+        assert!(!quoted.to_log().to_string().contains("ada@example.com"));
+        for error in every_variant() {
+            let line = error.to_log();
+            assert_eq!(line["code"], error.code());
+            assert_eq!(line["field"].as_str(), error.field());
+            if error.status() < 500 {
+                assert!(line.get("cause").is_none(), "{line}");
+            } else {
+                assert!(line["cause"].as_str().unwrap().contains("no such table"));
+            }
+        }
     }
 
     #[test]

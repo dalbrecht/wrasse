@@ -30,6 +30,9 @@
   before the body is read. Every body (report, attachment, admin JSON) is read chunk by chunk
   and refused with 413 as soon as the bytes read pass the limit, so a chunked body without a
   length can't make the Worker buffer more than the limit.
+- **Logs.** A failed request logs one JSON line with the request id, operation, status and
+  `ServerError::to_log`: the code and field name only for a client error, since its message can
+  quote unredacted client input, and the full cause for a store failure.
 - **Cron Trigger.** Each run expires stuck uploads, unreduced reports and tombstones, at most
   10 batches of 100 per kind. It logs one JSON line per batch.
 - **Logging.** Every failed request logs one JSON line: request id (`cf-ray`), operation,

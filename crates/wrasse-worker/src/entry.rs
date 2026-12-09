@@ -66,13 +66,15 @@ fn json_response(status: u16, body: &Value) -> Result<Response> {
 }
 
 /// One structured log line per failed request: the request id (Cloudflare's ray id), the
-/// operation and the full error, which the response body leaves out for store failures.
-fn log_failure(request_id: &str, operation: &str, status: u16, error: &dyn std::fmt::Display) {
+/// operation and what may be logged of the error. For a [`ServerError`] that is
+/// [`ServerError::to_log`], which leaves out client input; the runtime's own failures are logged
+/// in full.
+fn log_failure(request_id: &str, operation: &str, status: u16, error: &Value) {
     let line = json!({
         "request_id": request_id,
         "operation": operation,
         "status": status,
-        "error": error.to_string(),
+        "error": error,
     });
     if status >= 500 {
         console_error!("{line}");
@@ -83,7 +85,7 @@ fn log_failure(request_id: &str, operation: &str, status: u16, error: &dyn std::
 
 fn error_response(request_id: &str, operation: &str, error: &ServerError) -> Result<Response> {
     let status = error.status();
-    log_failure(request_id, operation, status, error);
+    log_failure(request_id, operation, status, &error.to_log());
     let response = json_response(status, &error.to_body())?;
     match error.retry_after_secs() {
         Some(seconds) => {
@@ -97,7 +99,7 @@ fn error_response(request_id: &str, operation: &str, error: &ServerError) -> Res
 }
 
 fn internal_error(request_id: &str, operation: &str, detail: &str) -> Result<Response> {
-    log_failure(request_id, operation, 500, &detail);
+    log_failure(request_id, operation, 500, &json!(detail));
     let body = json!({ "error": { "code": "misconfigured", "message": detail } });
     json_response(500, &body)
 }
@@ -153,7 +155,7 @@ async fn fetch(mut request: Request, env: Env, _context: Context) -> Result<Resp
         Ok(response) => Ok(response),
         Err(Failure::Server(error)) => error_response(&request_id, &operation, &error),
         Err(Failure::Runtime(error)) => {
-            log_failure(&request_id, &operation, 500, &error);
+            log_failure(&request_id, &operation, 500, &json!(error.to_string()));
             let body = json!({ "error": { "code": "internal", "message":
                 format!("the Worker failed to handle the request; retry, and quote request id {request_id} if it persists") } });
             json_response(500, &body)
@@ -324,7 +326,7 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _context: ScheduleContext) 
     let bindings = match bindings(&env) {
         Ok(bindings) => bindings,
         Err(detail) => {
-            log_failure("cron", "expire", 500, &detail);
+            log_failure("cron", "expire", 500, &json!(detail));
             return;
         }
     };
@@ -346,7 +348,7 @@ async fn scheduled(_event: ScheduledEvent, env: Env, _context: ScheduleContext) 
                 }
             }
             Err(error) => {
-                log_failure("cron", "expire", error.status(), &error);
+                log_failure("cron", "expire", error.status(), &error.to_log());
                 return;
             }
         }
