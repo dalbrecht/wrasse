@@ -51,5 +51,7 @@ Swift and Kotlin are committed and must not drift from the Rust they call.
   be published under MPL-2.0; Wrasse does not patch them.
 - **Gives up:** formatted bindings. The generated files are excluded from swift-format, ktlint
   and detekt and are checked by the drift gate instead.
-- Until Task 2.3 ships the XCFramework and AAR, the Swift package links the host's
-  `target/debug/libwrasse_ffi.a` and the Kotlin tests load the host `libwrasse_ffi` through JNA.
+- The Swift package links the XCFramework from `make xcframework` when it exists, and
+  otherwise the host's `target/debug/libwrasse_ffi.a` for a quick local loop. The Kotlin tests
+  load the host `libwrasse_ffi` through JNA on the JVM; the AAR (`make aar`) is a separate
+  Gradle build in `platforms/android/aar`, so the JVM build never needs the Android SDK.

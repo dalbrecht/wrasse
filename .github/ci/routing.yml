@@ -55,6 +55,7 @@ apple: # make ci-apple — Swift package tests and UniFFI Swift drift (macOS run
   - "Cargo.lock"
   - "scripts/gen-bindings.sh"
   - "scripts/regen-bindings-fix.sh"
+  - "scripts/build-xcframework.sh"
   - ".swift-format"
 
 android: # make ci-android — Kotlin library tests and UniFFI Kotlin drift
@@ -67,6 +68,7 @@ android: # make ci-android — Kotlin library tests and UniFFI Kotlin drift
   - "Cargo.lock"
   - "scripts/gen-bindings.sh"
   - "scripts/regen-bindings-fix.sh"
+  - "scripts/build-aar.sh"
 
 windows: # make ci-windows — WinUI package tests and binding drift (Windows runner)
   - "platforms/windows/**"
