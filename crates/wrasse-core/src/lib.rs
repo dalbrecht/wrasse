@@ -9,5 +9,6 @@
 
 pub mod buffers;
 pub mod config;
+pub mod draft;
 pub mod redaction;
 pub mod report;

@@ -546,7 +546,7 @@ impl ReportContext {
 }
 
 impl AttachmentRef {
-    fn validate(&self) -> Result<(), ReportError> {
+    pub(crate) fn validate(&self) -> Result<(), ReportError> {
         check_chars("attachments[].id", &self.id, 1, limits::SHORT_TEXT_CHARS)?;
         check_chars("attachments[].mime", &self.mime, 3, limits::MIME_CHARS)?;
         if !self.mime.contains('/') {
@@ -646,7 +646,7 @@ pub(crate) fn validate_ulid(field: &str, value: &str) -> Result<(), ReportError>
     Ok(())
 }
 
-fn validate_timestamp(field: &str, value: &str) -> Result<(), ReportError> {
+pub(crate) fn validate_timestamp(field: &str, value: &str) -> Result<(), ReportError> {
     value.parse::<jiff::Timestamp>().map(|_| ()).map_err(|_| {
         invalid(
             field,

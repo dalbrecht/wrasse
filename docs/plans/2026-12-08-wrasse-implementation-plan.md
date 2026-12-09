@@ -137,7 +137,7 @@ shells; 11 hardening and the open-source release.
   `conformance/redaction/*.json`.
 - [x] **Task 1.3:** Log ring buffer (500 lines / 256 KB) and breadcrumbs (20) — `buffers.rs` —
   test: `should_evict_oldest_line_when_byte_budget_exceeded`.
-- [ ] **Task 1.4:** Drafts: `begin_report(now, id)` freezes buffers and state;
+- [x] **Task 1.4:** Drafts: `begin_report(now, id)` freezes buffers and state;
   `attach`, `submit(form)`, `discard`; kinds validated against config — `draft.rs` — test:
   `should_freeze_breadcrumbs_at_trigger_time`.
 - [ ] **Task 1.5:** Queue policy as a state machine (enqueue, cap at 50 / 100 MB dropping
