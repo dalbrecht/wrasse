@@ -14,5 +14,6 @@
 | [Task 1.1 report schema verification](verification/2026-12-09-phase-1-report-schema.md) | Verification | historical |
 | [Task 1.2 redaction verification](verification/2026-12-09-phase-1-redaction.md) | Verification | historical |
 | [Task 1.3 buffers verification](verification/2026-12-09-phase-1-buffers.md) | Verification | historical |
+| [Task 1.6 config verification](verification/2026-12-09-phase-1-config.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

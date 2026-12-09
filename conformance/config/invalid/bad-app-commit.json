@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": "invalid",
+    "field": "app.commit"
+  },
+  "config": {
+    "endpoint": "https://wrasse.example.com",
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "HEAD",
+      "channel": "testflight"
+    },
+    "queue_dir": "/var/mobile/Containers/Data/wrasse-queue"
+  }
+}

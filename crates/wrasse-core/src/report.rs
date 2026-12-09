@@ -318,7 +318,7 @@ pub enum ReportError {
         limit: usize,
     },
     /// A field's value breaks its rule.
-    #[error("{field} {reason}; fix {field} and send again")]
+    #[error("{field} {reason}; fix {field}")]
     Invalid {
         /// Dotted path of the field.
         field: String,
@@ -450,7 +450,7 @@ impl FeedbackReport {
 }
 
 impl AppInfo {
-    fn validate(&self) -> Result<(), ReportError> {
+    pub(crate) fn validate(&self) -> Result<(), ReportError> {
         check_chars("app.id", &self.id, 1, limits::SHORT_TEXT_CHARS)?;
         check_chars("app.version", &self.version, 1, limits::SHORT_TEXT_CHARS)?;
         check_chars("app.build", &self.build, 1, limits::SHORT_TEXT_CHARS)?;
@@ -616,7 +616,7 @@ fn check_count(field: &str, actual: usize, limit: usize) -> Result<(), ReportErr
     Ok(())
 }
 
-fn validate_kind(kind: &str) -> Result<(), ReportError> {
+pub(crate) fn validate_kind(kind: &str) -> Result<(), ReportError> {
     check_chars("kind", kind, 1, limits::KIND_CHARS)?;
     let is_slug = kind.bytes().enumerate().all(|(index, byte)| {
         byte.is_ascii_lowercase() || byte.is_ascii_digit() || (byte == b'-' && index > 0)

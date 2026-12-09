@@ -1,0 +1,40 @@
+{
+  "error": {
+    "code": "invalid",
+    "field": "kinds"
+  },
+  "config": {
+    "endpoint": "https://wrasse.example.com",
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "9f2c1ab",
+      "channel": "testflight"
+    },
+    "queue_dir": "/var/mobile/Containers/Data/wrasse-queue",
+    "kinds": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9",
+      "k10",
+      "k11",
+      "k12",
+      "k13",
+      "k14",
+      "k15",
+      "k16",
+      "k17",
+      "k18",
+      "k19",
+      "k20"
+    ]
+  }
+}

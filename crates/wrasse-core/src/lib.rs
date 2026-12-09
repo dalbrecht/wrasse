@@ -8,5 +8,6 @@
 #![deny(missing_docs)]
 
 pub mod buffers;
+pub mod config;
 pub mod redaction;
 pub mod report;

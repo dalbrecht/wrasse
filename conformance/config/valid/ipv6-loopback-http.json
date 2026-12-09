@@ -1,0 +1,11 @@
+{
+  "endpoint": "http://[::1]:8787/",
+  "app": {
+    "id": "awayteam",
+    "version": "1.4.0",
+    "build": "212",
+    "commit": "9f2c1ab",
+    "channel": "testflight"
+  },
+  "queue_dir": "/var/mobile/Containers/Data/wrasse-queue"
+}

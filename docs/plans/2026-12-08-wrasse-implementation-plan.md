@@ -144,7 +144,7 @@ shells; 11 hardening and the open-source release.
   oldest, backoff schedule, `Retry-After`, two-step upload states, idempotent completion) over
   a `QueueStore` port and a `Transport` port, with in-memory fakes — `queue.rs` — test:
   `should_resume_after_attachment_upload_fails`, golden `conformance/queue/*.json` traces.
-- [ ] **Task 1.6:** `WrasseConfig` parsing and validation — test: every invalid field names
+- [x] **Task 1.6:** `WrasseConfig` parsing and validation — test: every invalid field names
   itself and the fix.
 
 ### Phase 2: Runtime and bindings
