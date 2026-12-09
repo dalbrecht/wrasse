@@ -72,6 +72,19 @@ pub trait MetaStore {
     /// [`StoreError`] when the store fails.
     async fn replace_report(&self, report: &ReportRecord) -> Result<bool, StoreError>;
 
+    /// Overwrites a report's row only while it is still the row a request read: not reduced,
+    /// and with `updated_at` equal to `seen_updated_at` (in SQL, `UPDATE … WHERE id = ? AND
+    /// updated_at = ? AND reduced_at IS NULL`). Returns `false` when the row is gone or another
+    /// request changed it first, so a stale write can never bring back a tombstone's contents.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn replace_report_if_current(
+        &self,
+        report: &ReportRecord,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError>;
+
     /// Deletes a report and its attachment rows. Returns `false` when there was none.
     ///
     /// # Errors

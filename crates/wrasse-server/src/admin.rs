@@ -398,8 +398,15 @@ fn check_issue_url(url: &str) -> Result<(), ServerError> {
 /// - [`ServerError::InvalidTransition`] for a move the status machine refuses;
 /// - [`ServerError::InvalidField`] for an unknown colony or one of another app, a malformed or
 ///   missing issue link, or a triage note that is too long or set on a report being reduced;
+/// - [`ServerError::Conflict`] when another request changed the report while this one was
+///   applied (or [`ServerError::Reduced`] when that request reduced it); nothing is written,
+///   so the client reads the report again and retries;
 /// - [`ServerError::Store`] when a store fails. A failure after the blobs were deleted leaves
 ///   the report as it was, so repeating the request finishes the reduce.
+///
+/// The colony is linked before the report is written, because a filed report is a tombstone
+/// that refuses every later patch: a failure after the link can be retried, and the link is
+/// right even if the report write then fails, since the issue already exists.
 pub async fn patch_report(
     server: &Server<'_, impl MetaStore, impl BlobStore, impl Clock>,
     report_id: &str,
@@ -407,6 +414,7 @@ pub async fn patch_report(
 ) -> Result<ReportRecord, ServerError> {
     let meta = server.meta;
     let mut report = find_report(meta, report_id).await?;
+    let seen_updated_at = report.updated_at;
     if report.status.is_reduced() {
         return Err(ServerError::Reduced {
             id: report.id,
@@ -475,14 +483,32 @@ pub async fn patch_report(
         report.contents = None;
         report.reduced_at = Some(now);
     }
-    meta.replace_report(&report).await?;
-    if is_reducing {
-        meta.delete_attachments(report_id).await?;
-    }
     if report.status == ReportStatus::Filed {
         link_colony_to_issue(meta, &report, colony, now).await?;
     }
+    if !meta
+        .replace_report_if_current(&report, seen_updated_at)
+        .await?
+    {
+        return Err(changed_meanwhile(meta, report_id).await);
+    }
+    if is_reducing {
+        meta.delete_attachments(report_id).await?;
+    }
     Ok(report)
+}
+
+/// The error for a patch whose report changed between its read and its write: `404` when the
+/// report is gone, `409 reduced` when it was reduced, otherwise `409 conflict`.
+async fn changed_meanwhile(meta: &impl MetaStore, report_id: &str) -> ServerError {
+    match find_report(meta, report_id).await {
+        Ok(current) if current.status.is_reduced() => ServerError::Reduced {
+            id: current.id,
+            status: current.status,
+        },
+        Ok(current) => ServerError::Conflict { id: current.id },
+        Err(error) => error,
+    }
 }
 
 /// Gives a filed report's colony the report's issue link when the colony has none yet, so

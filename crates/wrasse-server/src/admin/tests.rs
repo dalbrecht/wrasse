@@ -441,3 +441,69 @@ fn should_report_store_failures_while_patching() {
         503
     );
 }
+
+#[test]
+fn should_not_bring_back_a_report_another_request_reduced_meanwhile() {
+    let fixture = complete();
+    let seen_before_the_dismissal = fixture.stored();
+    patch(&fixture, r#"{"status":"dismissed"}"#).unwrap();
+    fixture
+        .meta
+        .serve_stale_report_once(seen_before_the_dismissal);
+    let error = patch(&fixture, r#"{"colony_id":"col_1"}"#).unwrap_err();
+    assert_eq!((error.status(), error.code()), (409, "reduced"));
+    let stored = fixture.stored();
+    assert_eq!(
+        (stored.status, stored.contents, stored.colony_id),
+        (ReportStatus::Dismissed, None, None)
+    );
+}
+
+#[test]
+fn should_refuse_a_patch_built_on_a_report_another_request_changed() {
+    let fixture = complete();
+    let seen_before_the_triage = fixture.stored();
+    fixture.clock.set(at("2026-12-09T11:00:00Z"));
+    patch(&fixture, r#"{"status":"triaged"}"#).unwrap();
+    fixture.meta.serve_stale_report_once(seen_before_the_triage);
+    fixture.clock.set(at("2026-12-09T11:05:00Z"));
+    let error = patch(&fixture, r#"{"triage_note":"stale"}"#).unwrap_err();
+    assert_eq!((error.status(), error.code()), (409, "conflict"));
+    let stored = fixture.stored();
+    assert_eq!(stored.status, ReportStatus::Triaged);
+    assert_eq!(stored.updated_at, at("2026-12-09T11:00:00Z"));
+    assert_eq!(stored.contents.unwrap().triage_note, None);
+}
+
+#[test]
+fn should_say_not_found_when_the_report_was_deleted_meanwhile() {
+    let fixture = complete();
+    let seen_before_the_delete = fixture.stored();
+    block_on(fixture.meta.delete_report(REPORT_ID)).unwrap();
+    fixture.meta.serve_stale_report_once(seen_before_the_delete);
+    let error = patch(&fixture, r#"{"status":"triaged"}"#).unwrap_err();
+    assert_eq!(error.status(), 404);
+}
+
+#[test]
+fn should_link_the_colony_before_the_report_becomes_a_tombstone() {
+    let fixture = complete();
+    patch(&fixture, r#"{"status":"triaged","colony_id":"col_1"}"#).unwrap();
+    let seen_before_the_note = fixture.stored();
+    fixture.clock.set(at("2026-12-09T11:00:00Z"));
+    patch(&fixture, r#"{"triage_note":"seen on iPad too"}"#).unwrap();
+    fixture.meta.serve_stale_report_once(seen_before_the_note);
+    let filing = format!(r#"{{"status":"filed","issue_url":"{ISSUE}"}}"#);
+    let error = patch(&fixture, &filing).unwrap_err();
+    assert_eq!(error.code(), "conflict");
+    // The issue exists, so its colony is linked even though this write lost the race; the
+    // report is untouched, and filing it again finishes the job.
+    assert_eq!(
+        colony(&fixture, COLONY_ID).issue_url.as_deref(),
+        Some(ISSUE)
+    );
+    assert_eq!(fixture.stored().status, ReportStatus::Triaged);
+    let report = patch(&fixture, &filing).unwrap();
+    assert_eq!(report.status, ReportStatus::Filed);
+    assert_eq!(fixture.stored(), report);
+}

@@ -71,6 +71,12 @@ pub enum ServerError {
         /// Its status.
         status: ReportStatus,
     },
+    /// Another request changed the report between this request's read and its write.
+    #[error("report {id:?} changed while this request was applied; read it again and retry")]
+    Conflict {
+        /// The report.
+        id: String,
+    },
     /// The status machine does not allow this move.
     #[error(
         "a report cannot move from {from} to {to}; follow uploading, new, triaged, then filed, noted or dismissed"
@@ -94,7 +100,7 @@ impl ServerError {
             Self::InvalidReport(_) | Self::InvalidField { .. } => 400,
             Self::Unauthorized { .. } => 401,
             Self::NotFound { .. } => 404,
-            Self::InvalidTransition { .. } | Self::Reduced { .. } => 409,
+            Self::InvalidTransition { .. } | Self::Reduced { .. } | Self::Conflict { .. } => 409,
             Self::Gone { .. } => 410,
             Self::PayloadTooLarge { .. } => 413,
             Self::RateLimited { .. } => 429,
@@ -115,6 +121,7 @@ impl ServerError {
             Self::Gone { .. } => "gone",
             Self::InvalidTransition { .. } => "invalid_transition",
             Self::Reduced { .. } => "reduced",
+            Self::Conflict { .. } => "conflict",
             Self::Store(_) => "store_unavailable",
         }
     }
@@ -203,6 +210,7 @@ mod tests {
                 id: "r1".into(),
                 status: ReportStatus::Filed,
             },
+            ServerError::Conflict { id: "r1".into() },
             ServerError::Store(StoreError::Unavailable {
                 store: "meta",
                 reason: "D1_ERROR: no such table: reports".into(),
@@ -228,6 +236,7 @@ mod tests {
                 (410, "gone"),
                 (409, "invalid_transition"),
                 (409, "reduced"),
+                (409, "conflict"),
                 (503, "store_unavailable"),
             ]
         );

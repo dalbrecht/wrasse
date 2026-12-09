@@ -37,6 +37,16 @@ This is the third of four PRs for Task 3.2.
   - Filing gives the report's colony the issue link if the colony has none yet.
   - A tombstone refuses every change with `409 reduced`.
 - **`ServerError::Reduced`** is new (409).
+- **Lost-update guard (Codex review on PR #28).** `patch_report` writes through the new
+  `MetaStore::replace_report_if_current`, which overwrites the row only while it is unreduced
+  and its `updated_at` is the one the request read. A patch built on a stale read answers
+  `409 reduced` when another request reduced the report meanwhile (so a stale write can never
+  bring a tombstone's contents back), `409 conflict` (`ServerError::Conflict`, new) when it
+  was otherwise changed, or `404` when it is gone. `MemoryMetaStore::serve_stale_report_once`
+  simulates the race in tests.
+- **Colony link first (Codex review on PR #28).** Filing links the colony before the report
+  becomes a tombstone, so a store failure there can be retried rather than leaving the colony
+  without the issue for good.
 - **Store additions.** `MetaStore` gains `list_reports` and colony reads and writes, and
   `model` gains `ColonyRecord` and `ReportQuery`.
 - **Tests.** The handler tests share `src/fixture.rs` (test-only).
@@ -45,8 +55,8 @@ This is the third of four PRs for Task 3.2.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 78 unit tests and 19 migration tests pass |
-| coverage | `make ci-rs` passes; `wrasse-server` 1731 of 1731 lines (`admin.rs` 322 of 322) |
+| `cargo test -p wrasse-server` | 82 unit tests and 19 migration tests pass |
+| coverage | `make ci-rs` passes; `wrasse-server` 1768 of 1768 lines |
 | A blob delete that fails during a reduce | the report stays as it was (`new`, contents kept); repeating the patch finishes the reduce |
 
 ## Not verified

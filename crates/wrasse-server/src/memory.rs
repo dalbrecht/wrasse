@@ -69,6 +69,7 @@ pub struct MemoryMetaStore {
     state: RefCell<MetaState>,
     is_failing: Cell<bool>,
     hidden_report_reads: Cell<u32>,
+    stale_report_read: RefCell<Option<ReportRecord>>,
 }
 
 impl MemoryMetaStore {
@@ -87,6 +88,13 @@ impl MemoryMetaStore {
     /// inserted it just after each read: the way to test a handler's insert race.
     pub fn hide_next_report_reads(&self, count: u32) {
         self.hidden_report_reads.set(count);
+    }
+
+    /// Makes the next call to `report` answer `stale` instead of the stored row, as if another
+    /// request changed (or deleted) the report just after this one read it: the way to test a
+    /// handler's lost-update guard.
+    pub fn serve_stale_report_once(&self, stale: ReportRecord) {
+        *self.stale_report_read.borrow_mut() = Some(stale);
     }
 
     fn check(&self) -> Result<(), StoreError> {
@@ -129,6 +137,9 @@ impl MetaStore for MemoryMetaStore {
             self.hidden_report_reads.set(hidden - 1);
             return Ok(None);
         }
+        if let Some(stale) = self.stale_report_read.borrow_mut().take() {
+            return Ok(Some(stale));
+        }
         Ok(self.state.borrow().reports.get(id).cloned())
     }
 
@@ -158,6 +169,22 @@ impl MetaStore for MemoryMetaStore {
                 true
             }
             None => false,
+        })
+    }
+
+    async fn replace_report_if_current(
+        &self,
+        report: &ReportRecord,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.reports.get_mut(&report.id) {
+            Some(stored) if stored.updated_at == seen_updated_at && stored.reduced_at.is_none() => {
+                *stored = report.clone();
+                true
+            }
+            _ => false,
         })
     }
 
