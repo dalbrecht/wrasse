@@ -4,7 +4,7 @@
 - **Date:** 2026-12-09
 - **PR:** see the PR that adds this file
 - **Related:** `docs/plans/2026-12-08-wrasse-implementation-plan.md` (Task 2.3), ADR 0008
-- **Commit verified:** `1d90e0e` (CI results below are from the macOS and Ubuntu runners)
+- **Commit verified:** `be4839a` (CI run 48307296678, macOS and Ubuntu runners)
 
 ## Summary
 
@@ -30,9 +30,9 @@
 | Suite | Where | Result |
 |-------|-------|--------|
 | Kotlin JVM | Linux container, `./gradlew ktlintCheck detekt test` | pass, 4 of 4 smoke tests, unchanged by the separate AAR build |
-| Routing and SPDX | Linux container, `make ci-standards` | see the PR evidence table |
-| `ci-apple` | macOS CI runner | see the PR evidence table |
-| `ci-android` | Ubuntu CI runner | see the PR evidence table |
+| Routing and SPDX | Linux container, `make ci-standards` | pass |
+| `ci-apple` | macOS CI runner (Xcode 16.4) | pass: XCFramework built, Swift lint and build with warnings as errors, 4 of 4 Swift tests against the macOS slice, iOS device and simulator builds, no linker deployment-target warnings |
+| `ci-android` | Ubuntu CI runner | pass: drift check, ktlint, detekt, 4 of 4 JVM tests, AAR with arm64-v8a, armeabi-v7a and x86_64 libraries, contents verified by `build-aar.sh` |
 
 ## Not verified
 
