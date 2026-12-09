@@ -72,6 +72,8 @@ jobs:
       # wasm-bindgen crate in Cargo.lock (scripts/build-wasm.sh checks).
       - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo install --locked wasm-bindgen-cli@0.2.130
+      # Builds the Worker for the wrangler dev tests (crates/wrasse-worker/package.json).
+      - run: cargo install --locked worker-build@0.9.0
       - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

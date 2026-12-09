@@ -16,6 +16,7 @@ coverage/
 
 # Build output and tool caches
 target/
+crates/wrasse-worker/build/
 node_modules/
 .cache/
 coverage/

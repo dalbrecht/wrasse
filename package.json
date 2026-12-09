@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
-    "lint": "eslint --max-warnings 0 . && prettier --check packages tests scripts eslint.config.js package.json tsconfig.base.json",
-    "format": "prettier --write packages tests scripts eslint.config.js package.json tsconfig.base.json",
+    "lint": "eslint --max-warnings 0 . && prettier --check packages tests scripts crates/wrasse-worker/package.json crates/wrasse-worker/tests eslint.config.js package.json tsconfig.base.json",
+    "format": "prettier --write packages tests scripts crates/wrasse-worker/package.json crates/wrasse-worker/tests eslint.config.js package.json tsconfig.base.json",
     "build": "pnpm -r run build",
     "test": "pnpm -r run test"
   },

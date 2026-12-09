@@ -30,13 +30,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ["eslint.config.js", "tests/**/*.mjs", "scripts/**/*.mjs"],
+    files: ["eslint.config.js", "tests/**/*.mjs", "scripts/**/*.mjs", "crates/*/tests/**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,
   },
   {
     // Repository and package tests read committed files by paths built from the repo root or
     // import.meta.url, never user input.
-    files: ["tests/**/*.mjs", "scripts/**/*.mjs", "packages/*/tests/**/*.ts"],
+    files: ["tests/**/*.mjs", "scripts/**/*.mjs", "crates/*/tests/**/*.mjs", "packages/*/tests/**/*.ts"],
     languageOptions: { globals: { ...globals.node } },
     rules: { "security/detect-non-literal-fs-filename": "off", "security/detect-non-literal-regexp": "off" },
   },

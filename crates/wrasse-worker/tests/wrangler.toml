@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The test harness's Worker: the `contract` build, with local D1 and R2 only. Never deployed;
+# the example for a real deployment comes with Task 3.5.
+name = "wrasse-test"
+main = "../build/contract/worker/shim.mjs"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wrasse-test"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../../migrations"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "wrasse-test"
