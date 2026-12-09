@@ -177,7 +177,10 @@ shells; 11 hardening and the open-source release.
 - [ ] **Task 3.2:** `wrasse-server` handlers as pure functions: create report (idempotent on
   id), put attachment (size cap, last one moves to `new`), list/get/patch, colonies, testers,
   status machine, reduce-and-prune producing tombstones, rate limit decisions, typed errors —
-  test: 100% coverage against in-memory `MetaStore`/`BlobStore`.
+  test: 100% coverage against in-memory `MetaStore`/`BlobStore`. Landed in four PRs: (1) ports,
+  errors, status machine and in-memory stores (ADR 0010: async ports without `Send`);
+  (2) intake: create, put attachment, tester auth, rate limit; (3) admin: list, get, patch,
+  colonies, testers; (4) reduce-and-prune and the expiries.
 - [ ] **Task 3.3:** `MetaStore`/`BlobStore` contract test suite every implementation must
   pass.
 - [ ] **Task 3.4:** `wrasse-worker` (workers-rs): routing, D1 `MetaStore`, R2 `BlobStore`,
