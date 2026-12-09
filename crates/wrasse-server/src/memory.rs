@@ -217,13 +217,24 @@ impl MetaStore for MemoryMetaStore {
         })
     }
 
-    async fn delete_report(&self, id: &str) -> Result<bool, StoreError> {
+    async fn delete_report_if_current(
+        &self,
+        id: &str,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError> {
         self.check()?;
         let mut state = self.state.borrow_mut();
-        state
-            .attachments
-            .retain(|(report_id, _), _| report_id != id);
-        Ok(state.reports.remove(id).is_some())
+        let is_current = state
+            .reports
+            .get(id)
+            .is_some_and(|stored| stored.updated_at == seen_updated_at);
+        if is_current {
+            state.reports.remove(id);
+            state
+                .attachments
+                .retain(|(report_id, _), _| report_id != id);
+        }
+        Ok(is_current)
     }
 
     async fn attachments(&self, report_id: &str) -> Result<Vec<AttachmentRecord>, StoreError> {
@@ -615,8 +626,12 @@ mod tests {
         let store = MemoryMetaStore::new();
         block_on(store.insert_report(&report("r1"), &[attachment("r1", "att_1")])).unwrap();
         block_on(store.insert_report(&report("r2"), &[attachment("r2", "att_1")])).unwrap();
-        assert!(block_on(store.delete_report("r1")).unwrap());
-        assert!(!block_on(store.delete_report("r1")).unwrap());
+        let seen = report("r1").updated_at;
+        let later = at("2026-12-09T12:00:00Z");
+        assert!(!block_on(store.delete_report_if_current("r1", later)).unwrap());
+        assert_eq!(block_on(store.attachments("r1")).unwrap().len(), 1);
+        assert!(block_on(store.delete_report_if_current("r1", seen)).unwrap());
+        assert!(!block_on(store.delete_report_if_current("r1", seen)).unwrap());
         assert_eq!(block_on(store.attachments("r1")).unwrap(), []);
         assert_eq!(block_on(store.attachments("r2")).unwrap().len(), 1);
     }
@@ -888,7 +903,7 @@ mod tests {
             block_on(store.insert_report(&report("r1"), &[])).map(|_| ()),
             block_on(store.report("r1")).map(|_| ()),
             block_on(store.replace_report(&report("r1"))).map(|_| ()),
-            block_on(store.delete_report("r1")).map(|_| ()),
+            block_on(store.delete_report_if_current("r1", now)).map(|_| ()),
             block_on(store.attachments("r1")).map(|_| ()),
             block_on(store.mark_uploaded("r1", "att_1", now)).map(|_| ()),
             block_on(store.delete_attachments("r1")),

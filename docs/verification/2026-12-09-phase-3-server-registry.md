@@ -25,7 +25,12 @@ This is the last of four PRs for Task 3.2, which it completes.
 - **`expiry::expire`.** It deletes reports stuck `uploading` past `uploading_hours` (24 by
   default), `new` and `triaged` reports past `unreduced_days` (30), and tombstones past
   `tombstone_days` (30).
-  - Blobs go first, then the row with its attachment rows.
+  - Each report is claimed before anything is deleted (Codex review on PR #29): an open
+    report becomes a `dismissed` tombstone through `replace_report_if_current`, so one an
+    upload completed or an admin changed after the query is left alone. Then its blobs go,
+    then the row with its attachment rows through the new conditional
+    `MetaStore::delete_report_if_current` (which replaces `delete_report`). A blob failure
+    leaves the tombstone and its rows as the record of what is left.
   - It deletes at most `batch` reports per kind each run and says when there is more.
   - A window longer than the time range keeps everything instead of overflowing.
 - **`Retention`** joins `ServerConfig`.
@@ -36,8 +41,8 @@ This is the last of four PRs for Task 3.2, which it completes.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 104 unit tests and 19 migration tests pass |
-| `make ci-rs` | passes; `wrasse-server` 2442 of 2442 lines (floor 100%) |
+| `cargo test -p wrasse-server` | 105 unit tests and 19 migration tests pass |
+| `make ci-rs` | passes; `wrasse-server` 2496 of 2496 lines (floor 100%) |
 | Expiry edges | a report exactly 24 h old stays and one second later goes; a failed blob delete keeps the report for the next run |
 
 ## Not verified
@@ -47,5 +52,9 @@ This is the last of four PRs for Task 3.2, which it completes.
 - No host runs `expire` on a timer yet; the Cron Trigger and its batch size come in
   Task 3.4.
 - Expiry deletes a report's blobs through its attachment rows, so it also sweeps blobs that
-  an interrupted prune (part 3) left behind a tombstone. An upload still running when its
+  an interrupted prune (part 3) left behind a tombstone. A report whose blobs could not be
+  deleted is retried only once its tombstone expires (30 days), unless a patch prunes it
+  first.
+- `has_more` counts deletions, so a run that skipped reports which changed after its query
+  can say there is no more when its query was full; the next scheduled run picks them up. An upload still running when its
   report expires can store a blob after the delete; that blob has no row and is not swept.

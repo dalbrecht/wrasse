@@ -97,11 +97,18 @@ pub trait MetaStore {
         seen_updated_at: Timestamp,
     ) -> Result<bool, StoreError>;
 
-    /// Deletes a report and its attachment rows. Returns `false` when there was none.
+    /// Deletes a report and its attachment rows, only while the report is still the row a
+    /// request read: its `updated_at` equals `seen_updated_at` (in SQL, `DELETE … WHERE id = ?
+    /// AND updated_at = ?`). Returns `false` when it is gone or another request changed it
+    /// first, so a report an expiry selected is not deleted after it stopped matching.
     ///
     /// # Errors
     /// [`StoreError`] when the store fails.
-    async fn delete_report(&self, id: &str) -> Result<bool, StoreError>;
+    async fn delete_report_if_current(
+        &self,
+        id: &str,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError>;
 
     /// A report's attachment rows, in id order.
     ///

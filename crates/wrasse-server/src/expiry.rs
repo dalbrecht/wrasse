@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::error::ServerError;
-use crate::model::ReportRecord;
+use crate::model::{ReportRecord, next_updated_at};
 use crate::ports::{BlobStore, Clock, MetaStore};
 use crate::status::ReportStatus;
 
@@ -54,17 +54,42 @@ fn cutoff(now: Timestamp, hours: u32, multiplier: i64) -> Timestamp {
     now.checked_sub(window).unwrap_or(Timestamp::MIN)
 }
 
-/// Deletes one report: its blobs first, so a failure leaves the row to retry from, then the row
-/// with its attachment rows.
+/// Deletes one report the expiry selected, if it still matches what the query saw.
+///
+/// An open report is claimed first: a conditional write (on the `updated_at` the query saw)
+/// turns it into a `dismissed` tombstone, so an upload that completed it or an admin patch
+/// that changed it since the query wins and the report is left alone, and no request can
+/// change it once claimed. Its blobs go next, then the row with its attachment rows, again
+/// conditionally. A blob failure leaves the tombstone and its attachment rows as the record of
+/// what is left, for the next patch or tombstone expiry to finish. Returns whether the report
+/// was deleted.
 async fn delete_report(
     server: &Server<'_, impl MetaStore, impl BlobStore, impl Clock>,
     report: &ReportRecord,
-) -> Result<(), ServerError> {
-    let attachments = server.meta.attachments(&report.id).await?;
+) -> Result<bool, ServerError> {
+    let meta = server.meta;
+    let mut seen_updated_at = report.updated_at;
+    if !report.status.is_reduced() {
+        let now = server.clock.now();
+        let mut claimed = report.clone();
+        claimed.status = ReportStatus::Dismissed;
+        claimed.contents = None;
+        claimed.reduced_at = Some(now);
+        claimed.updated_at = next_updated_at(report.updated_at, now);
+        if !meta
+            .replace_report_if_current(&claimed, report.updated_at)
+            .await?
+        {
+            return Ok(false);
+        }
+        seen_updated_at = claimed.updated_at;
+    }
+    let attachments = meta.attachments(&report.id).await?;
     let keys: Vec<String> = attachments.into_iter().map(|row| row.blob_key).collect();
     server.blobs.delete(&keys).await?;
-    server.meta.delete_report(&report.id).await?;
-    Ok(())
+    Ok(meta
+        .delete_report_if_current(&report.id, seen_updated_at)
+        .await?)
 }
 
 /// Runs every expiry once, deleting at most `batch` reports per kind (the two unreduced
@@ -89,8 +114,9 @@ pub async fn expire(
         .reports_received_before(ReportStatus::Uploading, uploading_cutoff, batch)
         .await?;
     for report in &stuck {
-        delete_report(server, report).await?;
-        outcome.uploading += 1;
+        if delete_report(server, report).await? {
+            outcome.uploading += 1;
+        }
     }
     let mut remaining = batch;
     for status in [ReportStatus::New, ReportStatus::Triaged] {
@@ -99,8 +125,9 @@ pub async fn expire(
             .reports_received_before(status, unreduced_cutoff, remaining)
             .await?;
         for report in &stale {
-            delete_report(server, report).await?;
-            outcome.unreduced += 1;
+            if delete_report(server, report).await? {
+                outcome.unreduced += 1;
+            }
         }
         remaining -= stale.len();
     }
@@ -109,8 +136,9 @@ pub async fn expire(
         .tombstones_reduced_before(tombstone_cutoff, batch)
         .await?;
     for tombstone in &tombstones {
-        delete_report(server, tombstone).await?;
-        outcome.tombstones += 1;
+        if delete_report(server, tombstone).await? {
+            outcome.tombstones += 1;
+        }
     }
     Ok(outcome)
 }
@@ -248,14 +276,39 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_a_report_whose_blobs_could_not_be_deleted() {
+    fn should_keep_a_tombstone_and_its_rows_when_the_blobs_could_not_be_deleted() {
         let fixture = Fixture::new();
         fixture.create(&report_body()).unwrap();
         fixture.clock.set(at("2026-12-11T00:00:00Z"));
         fixture.blobs.set_failing(true);
         assert_eq!(run(&fixture, 10).unwrap_err().status(), 503);
-        assert!(exists(&fixture, crate::fixture::REPORT_ID));
+        let claimed = fixture.stored();
+        assert_eq!(
+            (claimed.status, claimed.contents),
+            (ReportStatus::Dismissed, None)
+        );
+        assert_eq!(
+            block_on(fixture.meta.attachments(crate::fixture::REPORT_ID))
+                .unwrap()
+                .len(),
+            2
+        );
         fixture.meta.set_failing(true);
         assert_eq!(run(&fixture, 10).unwrap_err().status(), 503);
+    }
+
+    #[test]
+    fn should_leave_a_report_that_changed_after_the_expiry_selected_it() {
+        let fixture = Fixture::new();
+        fixture.create(&report_body()).unwrap();
+        fixture.put("att_1", b"png").unwrap();
+        let selected_while_uploading = fixture.stored();
+        fixture.clock.set(at("2026-12-10T10:30:00Z"));
+        // The last upload lands between the expiry's query and its delete.
+        fixture.put("att_2", b"logs").unwrap();
+        let deleted = block_on(delete_report(&fixture.server(), &selected_while_uploading));
+        assert!(!deleted.unwrap());
+        assert_eq!(fixture.stored().status, ReportStatus::New);
+        assert_eq!(fixture.blobs.keys().len(), 2);
     }
 }
