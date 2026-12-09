@@ -22,9 +22,11 @@ report status machine and prune-on-reduce run over ports that each host implemen
 - `admin`: the admin report routes (list, get, attachment, patch) and the `AdminAuth` port
   with its static-token scheme. A patch that moves a report to `filed`, `noted` or `dismissed`
   prunes it to a tombstone.
-- `Server`: the ports and configuration that every handler takes.
-
-Colonies, testers and the expiries arrive in the last Task 3.2 PR.
+- `registry`: colonies (list, create) and testers (enrol with a one-time token, revoke).
+- `expiry`: the scheduled deletes of reports stuck uploading, unreduced reports and old
+  tombstones, in batches.
+- `Server`: the ports and configuration that every handler takes. Handlers that mint ids or
+  tokens also take an `IdSource`.
 
 ## Usage
 
