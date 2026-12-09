@@ -277,6 +277,18 @@ impl Recorder {
     /// [`DraftError::UnknownDraft`], [`DraftError::KindNotOffered`], or [`DraftError::Report`]
     /// naming the field the finished report breaks.
     pub fn submit(&mut self, draft: DraftId, form: FormInput) -> Result<Submission, DraftError> {
+        let submission = self.prepare(draft, form)?;
+        self.drafts.remove(&draft);
+        Ok(submission)
+    }
+
+    /// Builds the submission exactly as [`Recorder::submit`] does but leaves the draft open, for
+    /// a shell that closes it with [`Recorder::discard`] only once the submission is durably
+    /// queued, so a storage failure never loses what the tester wrote.
+    ///
+    /// # Errors
+    /// The same as [`Recorder::submit`].
+    pub fn prepare(&self, draft: DraftId, form: FormInput) -> Result<Submission, DraftError> {
         let open = self
             .drafts
             .get(&draft)
@@ -329,7 +341,6 @@ impl Recorder {
         };
         redactor.redact_report(&mut report);
         report.validate()?;
-        self.drafts.remove(&draft);
         Ok(Submission {
             report,
             attachments,
@@ -394,6 +405,16 @@ mod tests {
         let submission = recorder.submit(draft, form("idea")).unwrap();
         assert_eq!(submission.report.context.route, UNKNOWN_ROUTE);
         assert_eq!(submission.attachments.len(), 0);
+        assert_eq!(recorder.open_drafts(), 0);
+    }
+
+    #[test]
+    fn should_prepare_the_same_submission_and_keep_the_draft_open() {
+        let mut recorder = recorder();
+        let draft = recorder.begin_report(trigger()).unwrap();
+        let prepared = recorder.prepare(draft, form("bug")).unwrap();
+        assert_eq!(recorder.open_drafts(), 1);
+        assert_eq!(recorder.submit(draft, form("bug")).unwrap(), prepared);
         assert_eq!(recorder.open_drafts(), 0);
     }
 

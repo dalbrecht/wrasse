@@ -624,8 +624,10 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 /**
  * One app's Wrasse: the recorder (logs, breadcrumbs, open drafts) and the offline queue.
  *
- * The recorder and the queue have separate locks, so a flush blocked on the network never
- * holds up `log_line` or a report being written.
+ * Three locks, none held across the network except the transport's: `recorder` for drafts and
+ * buffers, `store` for each single queue-store call, and `transport`, which a flush holds for
+ * its whole run so two flushes never upload the same entry at once. A flush blocked on a slow
+ * server therefore never holds up `log_line`, `begin_report` or a `submit`.
  */
 public protocol WrasseProtocol: AnyObject, Sendable {
     
@@ -684,7 +686,8 @@ public protocol WrasseProtocol: AnyObject, Sendable {
     
     /**
      * Builds, redacts and validates the report, and puts it in the offline queue. Nothing is
-     * sent until [`Wrasse::flush_queue`]. On an error the draft stays open.
+     * sent until [`Wrasse::flush_queue`]. The draft closes only once the report is stored, so
+     * on any error, a storage failure included, it stays open and the call can be retried.
      *
      * # Errors
      * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow, or
@@ -696,8 +699,10 @@ public protocol WrasseProtocol: AnyObject, Sendable {
 /**
  * One app's Wrasse: the recorder (logs, breadcrumbs, open drafts) and the offline queue.
  *
- * The recorder and the queue have separate locks, so a flush blocked on the network never
- * holds up `log_line` or a report being written.
+ * Three locks, none held across the network except the transport's: `recorder` for drafts and
+ * buffers, `store` for each single queue-store call, and `transport`, which a flush holds for
+ * its whole run so two flushes never upload the same entry at once. A flush blocked on a slow
+ * server therefore never holds up `log_line`, `begin_report` or a `submit`.
  */
 open class Wrasse: WrasseProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -879,7 +884,8 @@ open func screenChanged(route: String)  {try! rustCall() {
     
     /**
      * Builds, redacts and validates the report, and puts it in the offline queue. Nothing is
-     * sent until [`Wrasse::flush_queue`]. On an error the draft stays open.
+     * sent until [`Wrasse::flush_queue`]. The draft closes only once the report is stored, so
+     * on any error, a storage failure included, it stays open and the call can be retried.
      *
      * # Errors
      * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow, or

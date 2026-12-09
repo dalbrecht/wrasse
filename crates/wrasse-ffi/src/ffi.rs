@@ -242,20 +242,59 @@ impl From<FlushOutcome> for FlushResult {
     }
 }
 
-#[derive(Debug)]
-struct Uploads {
-    store: FileQueueStore,
-    transport: HttpTransport,
+/// The queue store as a flush sees it: each call takes the store's lock for that one call, so
+/// a flush waiting on the network never holds the lock a submit needs to enqueue.
+///
+/// A submit may therefore enqueue while a flush is under way. The flush works from the entries
+/// it read at its start, and the new report waits for the next flush. Each store call is
+/// atomic on disk (`FileQueueStore`), so the two never see a half-written entry.
+struct LockedStore<'store>(&'store Mutex<FileQueueStore>);
+
+impl QueueStore for LockedStore<'_> {
+    fn entries(&self) -> Result<Vec<queue::QueueEntry>, queue::StoreError> {
+        lock(self.0).entries()
+    }
+
+    fn put(
+        &mut self,
+        entry: &queue::QueueEntry,
+        attachments: &[(String, Vec<u8>)],
+    ) -> Result<(), queue::StoreError> {
+        lock(self.0).put(entry, attachments)
+    }
+
+    fn attachment(
+        &self,
+        report_id: &str,
+        attachment_id: &str,
+    ) -> Result<Vec<u8>, queue::StoreError> {
+        lock(self.0).attachment(report_id, attachment_id)
+    }
+
+    fn remove(&mut self, report_id: &str) -> Result<(), queue::StoreError> {
+        lock(self.0).remove(report_id)
+    }
+
+    fn halted_until(&self) -> Result<Option<String>, queue::StoreError> {
+        lock(self.0).halted_until()
+    }
+
+    fn set_halted_until(&mut self, until: Option<&str>) -> Result<(), queue::StoreError> {
+        lock(self.0).set_halted_until(until)
+    }
 }
 
 /// One app's Wrasse: the recorder (logs, breadcrumbs, open drafts) and the offline queue.
 ///
-/// The recorder and the queue have separate locks, so a flush blocked on the network never
-/// holds up `log_line` or a report being written.
+/// Three locks, none held across the network except the transport's: `recorder` for drafts and
+/// buffers, `store` for each single queue-store call, and `transport`, which a flush holds for
+/// its whole run so two flushes never upload the same entry at once. A flush blocked on a slow
+/// server therefore never holds up `log_line`, `begin_report` or a `submit`.
 #[derive(Debug, uniffi::Object)]
 pub struct Wrasse {
     recorder: Mutex<Recorder>,
-    uploads: Mutex<Uploads>,
+    store: Mutex<FileQueueStore>,
+    transport: Mutex<HttpTransport>,
 }
 
 #[uniffi::export]
@@ -272,7 +311,8 @@ impl Wrasse {
         let transport = HttpTransport::from_config(&active.config);
         Ok(Arc::new(Self {
             recorder: Mutex::new(Recorder::new(active)),
-            uploads: Mutex::new(Uploads { store, transport }),
+            store: Mutex::new(store),
+            transport: Mutex::new(transport),
         }))
     }
 
@@ -326,15 +366,19 @@ impl Wrasse {
     }
 
     /// Builds, redacts and validates the report, and puts it in the offline queue. Nothing is
-    /// sent until [`Wrasse::flush_queue`]. On an error the draft stays open.
+    /// sent until [`Wrasse::flush_queue`]. The draft closes only once the report is stored, so
+    /// on any error, a storage failure included, it stays open and the call can be retried.
     ///
     /// # Errors
     /// [`WrasseError::Draft`] for an unknown draft or a form the config does not allow, or
     /// [`WrasseError::Queue`] when the queue's storage fails.
     pub fn submit(&self, draft: u64, form: ReportForm) -> Result<SubmitResult, WrasseError> {
-        let submission = lock(&self.recorder).submit(DraftId(draft), form.into())?;
+        let draft = DraftId(draft);
+        let submission = lock(&self.recorder).prepare(draft, form.into())?;
         let report_id = submission.report.id.clone();
-        let dropped = queue::enqueue(&mut lock(&self.uploads).store, submission)?;
+        // Queueing the same report id twice is a no-op, so a racing second submit is harmless.
+        let dropped = queue::enqueue(&mut *lock(&self.store), submission)?;
+        lock(&self.recorder).discard(draft);
         Ok(SubmitResult {
             report_id,
             dropped: dropped.into_iter().map(Into::into).collect(),
@@ -348,9 +392,9 @@ impl Wrasse {
     /// [`WrasseError::Queue`] for a time that is not RFC 3339 or a storage failure. A server
     /// that is down or rejects a report is not an error: see the result.
     pub fn flush_queue(&self, now: &str) -> Result<FlushResult, WrasseError> {
-        let mut uploads = lock(&self.uploads);
-        let Uploads { store, transport } = &mut *uploads;
-        Ok(queue::flush(store, transport, now)?.into())
+        let mut transport = lock(&self.transport);
+        let mut store = LockedStore(&self.store);
+        Ok(queue::flush(&mut store, &mut *transport, now)?.into())
     }
 
     /// How many reports wait in the offline queue.
@@ -358,7 +402,7 @@ impl Wrasse {
     /// # Errors
     /// [`WrasseError::Queue`] when the queue's storage cannot be read.
     pub fn queue_len(&self) -> Result<u32, WrasseError> {
-        Ok(saturate(lock(&self.uploads).store.entries()?.len()))
+        Ok(saturate(lock(&self.store).entries()?.len()))
     }
 }
 

@@ -19,9 +19,12 @@ Swift and Kotlin are committed and must not drift from the Rust they call.
 ## Decision
 
 - Export one object, `Wrasse`, built from the config JSON. It owns the recorder (logs,
-  breadcrumbs, drafts) and the offline queue (`FileQueueStore` plus `HttpTransport`) behind
-  two separate locks, so a flush blocked on the network never stalls `log_line` or a report
-  being written. The spec's functions are its methods; `init` is its constructor.
+  breadcrumbs, drafts), the `FileQueueStore` and the `HttpTransport`, each behind its own lock.
+  A flush holds only the transport's lock across the network and takes the store's lock per
+  store call, so a slow server never stalls `log_line`, `begin_report` or `submit`, and two
+  flushes never run at once. `submit` closes the draft only after the report is stored, so a
+  storage failure leaves it open to retry (`Recorder::prepare`). The spec's functions are its
+  methods; `init` is its constructor.
 - Pass records, enums and strings. The trigger stays JSON (`Trigger`, the same shape the
   golden vectors use), because its platform and state fields are open-ended. Errors cross as
   `WrasseError { Config | Draft | Queue }` carrying the core's stable `code` and a `reason`

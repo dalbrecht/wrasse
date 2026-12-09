@@ -5,11 +5,14 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::Path;
+use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use wrasse_ffi::{AttachmentType, LogLevel, ReportForm, Severity, Wrasse, WrasseError};
 
 const REPORT_ID: &str = "01JF3K8Z9Q4V7M2N5P6R8T0W1X";
+const SECOND_REPORT_ID: &str = "01JF3K8Z9Q4V7M2N5P6R8T0W1Y";
 const NOW: &str = "2026-12-08T23:41:07Z";
 
 fn config(endpoint: &str, queue_dir: &Path) -> String {
@@ -285,4 +288,62 @@ fn should_report_a_queue_store_that_fails() {
         wrasse.submit(draft, bug("note")).unwrap_err(),
         WrasseError::Queue { .. }
     ));
+
+    // The draft survived the failed enqueue: once storage is fixed, the same call succeeds.
+    std::fs::remove_file(directory.path().join("entries/broken.json")).unwrap();
+    let submitted = wrasse.submit(draft, bug("note")).unwrap();
+    assert_eq!(submitted.report_id, REPORT_ID);
+    assert_eq!(wrasse.queue_len().unwrap(), 1);
+    assert!(matches!(
+        wrasse.submit(draft, bug("note")).unwrap_err(),
+        WrasseError::Draft { code, .. } if code == "unknown_draft"
+    ));
+}
+
+#[test]
+fn should_queue_a_report_while_a_flush_waits_on_the_server() {
+    let directory = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}/", listener.local_addr().unwrap());
+    let (request_seen, request_arrived) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    // Holds the first request until the test has queued a second report, then refuses it.
+    let server = thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut request_line = String::new();
+        reader.read_line(&mut request_line).unwrap();
+        request_seen.send(()).unwrap();
+        released.recv().unwrap();
+        let mut stream = reader.into_inner();
+        stream
+            .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            .unwrap();
+    });
+    let wrasse = Wrasse::new(&config(&endpoint, directory.path())).unwrap();
+    let first = wrasse.begin_report(&trigger(REPORT_ID)).unwrap();
+    wrasse.submit(first, bug("first")).unwrap();
+
+    let flushing = Arc::clone(&wrasse);
+    let flush = thread::spawn(move || flushing.flush_queue(NOW).unwrap());
+    request_arrived
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap();
+
+    // The flush is now blocked on the server; queueing must not wait for it.
+    let (queued, queued_in_time) = mpsc::channel();
+    let submitting = Arc::clone(&wrasse);
+    thread::spawn(move || {
+        let draft = submitting.begin_report(&trigger(SECOND_REPORT_ID)).unwrap();
+        submitting.submit(draft, bug("second")).unwrap();
+        queued.send(submitting.queue_len().unwrap()).unwrap();
+    });
+    let queue_len = queued_in_time.recv_timeout(Duration::from_secs(10));
+    release.send(()).unwrap();
+    assert_eq!(queue_len, Ok(2), "submit waited for the flush");
+
+    let flushed = flush.join().unwrap();
+    assert_eq!(flushed.sent, Vec::<String>::new());
+    server.join().unwrap();
+    assert_eq!(wrasse.queue_len().unwrap(), 2);
 }
