@@ -99,8 +99,31 @@ jobs:
     if: needs.changes.outputs.apple == 'true'
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: write # only used by the regen-labelled binding auto-fix
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The binding auto-fix pushes to the PR branch, so check out the branch, not the merge ref.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - id: drift
+        run: make check-bindings
+        continue-on-error: true
+      - name: Auto-fix the stale binding (regen label commits it, otherwise a patch)
+        if: steps.drift.outcome == 'failure'
+        env:
+          SHOULD_COMMIT: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'regen') }}
+          HEAD_REF: ${{ github.head_ref }}
+          RUN_ID: ${{ github.run_id }}
+          ARTIFACT_NAME: regen-patch-apple
+        run: scripts/regen-bindings-fix.sh platforms/apple
+      - name: Upload the regeneration patch
+        if: failure() && hashFiles('regen.patch') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: regen-patch-apple
+          path: regen.patch
       - run: make ci-apple
 
   android:
@@ -109,8 +132,31 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write # only used by the regen-labelled binding auto-fix
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The binding auto-fix pushes to the PR branch, so check out the branch, not the merge ref.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - id: drift
+        run: make check-bindings
+        continue-on-error: true
+      - name: Auto-fix the stale binding (regen label commits it, otherwise a patch)
+        if: steps.drift.outcome == 'failure'
+        env:
+          SHOULD_COMMIT: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'regen') }}
+          HEAD_REF: ${{ github.head_ref }}
+          RUN_ID: ${{ github.run_id }}
+          ARTIFACT_NAME: regen-patch-android
+        run: scripts/regen-bindings-fix.sh platforms/android
+      - name: Upload the regeneration patch
+        if: failure() && hashFiles('regen.patch') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: regen-patch-android
+          path: regen.patch
       - run: make ci-android
 
   windows:

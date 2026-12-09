@@ -36,4 +36,7 @@ tempfile = "3.27.0"
 # ring rather than aws-lc-rs: no cmake step on the iOS, Android and Windows lanes.
 rustls = { version = "0.23.48", default-features = false, features = ["std", "ring", "tls12"] }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+# Pinned exactly: the generated Swift and Kotlin must match the scaffolding the crate exports.
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
 wrasse-core = { path = "crates/wrasse-core", version = "0.0.0" }
+wrasse-runtime = { path = "crates/wrasse-runtime", version = "0.0.0" }

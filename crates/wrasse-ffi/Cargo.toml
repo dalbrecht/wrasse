@@ -14,3 +14,22 @@ workspace = true
 
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]
+
+# `make gen-bindings` runs this pinned generator, so the bindings always match the scaffolding.
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+uniffi.workspace = true
+wrasse-core.workspace = true
+wrasse-runtime.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

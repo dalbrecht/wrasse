@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Names for the generated bindings (`make gen-bindings`).
+
+[bindings.kotlin]
+package_name = "dev.wrasse.ffi"
+cdylib_name = "wrasse_ffi"
+
+[bindings.swift]
+module_name = "WrasseFFI"
+ffi_module_name = "WrasseFFIC"
+ffi_module_filename = "WrasseFFIC"

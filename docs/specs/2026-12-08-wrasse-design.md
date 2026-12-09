@@ -142,6 +142,9 @@ pub fn flush_queue(now: Timestamp) -> FlushOutcome;
 pub fn queue_len() -> u32;
 ```
 
+The native facade (`wrasse-ffi`) exposes these as methods on one `Wrasse` object built from
+the config, with `init` as its constructor (ADR 0008).
+
 `WrasseConfig` carries the endpoint, app id, version, build, commit, channel, tester token,
 queue directory, redaction rules and enabled kinds. Nothing about a deployment is compiled in.
 
