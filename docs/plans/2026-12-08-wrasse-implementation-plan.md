@@ -183,7 +183,7 @@ shells; 11 hardening and the open-source release.
   get, attachment, patch with reduce-and-prune; (4) colonies, testers and the expiries.
 - [x] **Task 3.3:** `MetaStore`/`BlobStore` contract test suite every implementation must
   pass.
-- [ ] **Task 3.4:** `wrasse-worker` (workers-rs): routing, D1 `MetaStore`, R2 `BlobStore`,
+- [x] **Task 3.4:** `wrasse-worker` (workers-rs): routing, D1 `MetaStore`, R2 `BlobStore`,
   tester-token and admin-token `AdminAuth`, Cron Trigger for expiries, `/health`, size check of
   the wasm build — test: contract suite and HTTP tests under `wrangler dev` with local D1/R2.
   Lands in three PRs: (1) `SqlMetaStore` in `wrasse-server` over a `SqlDatabase` port

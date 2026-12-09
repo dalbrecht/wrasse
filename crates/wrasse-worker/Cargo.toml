@@ -22,7 +22,10 @@ contract = []
 
 [dependencies]
 jiff.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+wrasse-core.workspace = true
 wrasse-server = { path = "../wrasse-server" }
 
 # Only the wasm build links the Workers runtime; native builds (tests, coverage) compile the

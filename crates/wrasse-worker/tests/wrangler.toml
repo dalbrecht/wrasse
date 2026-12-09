@@ -14,3 +14,13 @@ migrations_dir = "../../../migrations"
 [[r2_buckets]]
 binding = "BLOBS"
 bucket_name = "wrasse-test"
+
+# The test configuration: one app, and stuck uploads expire at once so the Cron test can see one go.
+[[vars.WRASSE_CONFIG.apps]]
+id = "awayteam"
+
+[vars.WRASSE_CONFIG.retention]
+uploading_hours = 0
+
+[triggers]
+crons = ["17 * * * *"]
