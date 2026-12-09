@@ -31,7 +31,7 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
 .PHONY: gen-schema ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
-	coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
+	gen-bindings check-bindings coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
 ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
 
@@ -65,7 +65,7 @@ ci-rs: ## Rust gate: fmt, clippy, tests, coverage, deny, audit
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
 	cargo test --workspace
 	$(MAKE) coverage
-	cargo deny check
+	cargo deny --all-features check
 	cargo audit
 
 coverage: ## Enforce line coverage: 95% workspace, 100% for wrasse-core and wrasse-server
@@ -87,11 +87,11 @@ ui-generate: ## Format UIJig sources and regenerate the checked-in outputs
 ui-tools: ## Install the pinned UIJig CLIs (requires Go 1.27+)
 	bash scripts/uijig.sh install
 
-ci-apple: ## Swift package: swift-format, warnings-as-errors build, tests, UniFFI drift (macOS)
-	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple)
+ci-apple: ## Swift package: binding drift, swift-format, warnings-as-errors build, tests (macOS)
+	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && cargo build -p wrasse-ffi && swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple)
 
-ci-android: ## Kotlin library: ktlint, detekt, tests, UniFFI drift
-	$(call run_when_exists,platforms/android/build.gradle.kts,ci-android,Phase 2 Task 2.2,cd platforms/android && ./gradlew --no-daemon ktlintCheck detekt test)
+ci-android: ## Kotlin binding: drift, ktlint, detekt, JVM tests against the host library
+	$(call run_when_exists,platforms/android/build.gradle.kts,ci-android,Phase 2 Task 2.2,$(MAKE) check-bindings && cargo build -p wrasse-ffi && cd platforms/android && ./gradlew --no-daemon ktlintCheck detekt test)
 
 ci-windows: ## WinUI package tests and binding drift (Windows runner)
 	$(call run_when_exists,platforms/windows,ci-windows,Phase 10 Task 10.1,dotnet test platforms/windows)
@@ -100,6 +100,12 @@ ci-golden: ## Replay conformance/ golden vectors through every binding
 	$(call run_when_exists,conformance,ci-golden,Phase 1 Task 1.1,cargo test --workspace --test golden)
 
 golden: ci-golden ## Alias for ci-golden
+
+gen-bindings: ## Regenerate the UniFFI Swift and Kotlin bindings from crates/wrasse-ffi
+	./scripts/gen-bindings.sh
+
+check-bindings: ## Binding drift gate: fail when a committed binding differs from a fresh generation
+	./scripts/gen-bindings.sh --check
 
 gen-schema: ## Regenerate conformance/schema/ from the Rust report types
 	WRASSE_BLESS=1 cargo test -p wrasse-core --test golden should_match_the_committed_json_schema

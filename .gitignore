@@ -21,3 +21,11 @@ node_modules/
 coverage/
 dist/
 *.tsbuildinfo
+
+# Gradle (platforms/android)
+.gradle/
+.kotlin/
+platforms/android/build/
+# SwiftPM (platforms/apple)
+.build/
+.swiftpm/

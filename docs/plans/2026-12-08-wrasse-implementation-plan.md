@@ -152,7 +152,7 @@ shells; 11 hardening and the open-source release.
 - [x] **Task 2.1:** `wrasse-runtime`: file-backed `QueueStore` (atomic write, crash-safe),
   HTTP `Transport` (rustls, timeouts, no redirects off-origin) — test: integration tests
   against a local stub server; crash-between-writes test.
-- [ ] **Task 2.2:** `wrasse-ffi` with UniFFI (version pinned to the crate the core depends
+- [x] **Task 2.2:** `wrasse-ffi` with UniFFI (version pinned to the crate the core depends
   on); `make gen-bindings` writes `platforms/apple/Sources/WrasseFFI/*.swift` and
   `platforms/android/src/main/kotlin/dev/wrasse/ffi/*.kt`; cold-rebuild drift gate with
   auto-fix (bot commit on the `regen` label, else patch plus apply command) — test: export

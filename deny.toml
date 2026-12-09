@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Wrasse is MIT OR Apache-2.0, so no copyleft dependency is allowed (Monti is reached over HTTP).
+# Wrasse is MIT OR Apache-2.0, so no copyleft dependency is allowed (Monti is reached over HTTP),
+# except UniFFI's file-level MPL-2.0 below.
 [advisories]
 version = 2
 yanked = "deny"
@@ -17,6 +18,19 @@ allow = [
   "Unicode-3.0",
   "Zlib",
   "CDLA-Permissive-2.0", # webpki-roots CA bundle, pulled in by rustls
+]
+# UniFFI is MPL-2.0: file-level copyleft, which covers UniFFI's own files and nothing that links
+# them, so Wrasse stays MIT OR Apache-2.0. Allowed for the UniFFI crates only (ADR 0008).
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "uniffi" },
+  { allow = ["MPL-2.0"], crate = "uniffi_bindgen" },
+  { allow = ["MPL-2.0"], crate = "uniffi_core" },
+  { allow = ["MPL-2.0"], crate = "uniffi_internal_macros" },
+  { allow = ["MPL-2.0"], crate = "uniffi_macros" },
+  { allow = ["MPL-2.0"], crate = "uniffi_meta" },
+  { allow = ["MPL-2.0"], crate = "uniffi_parse_rs" },
+  { allow = ["MPL-2.0"], crate = "uniffi_pipeline" },
+  { allow = ["MPL-2.0"], crate = "uniffi_udl" },
 ]
 
 [bans]
