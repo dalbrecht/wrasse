@@ -12,9 +12,10 @@
 
 - `FileQueueStore` keeps entries in `entries/{id}.json`, attachment bytes in
   `blobs/{id}/{att_id}` and the queue-wide cooldown in `halted_until`. Every file is written to
-  a `.tmp` sibling, synced and renamed, and every new name's directory is synced; a new entry's bytes are written before the entry, and
-  an entry is removed before its bytes. `open` sweeps `.tmp` files and blob directories with no
-  entry. Ids that are not a single safe path component are refused.
+  a `.tmp` sibling, synced and renamed, and every new name's directory is synced. A new
+  entry's bytes are written before the entry, and an entry's removal is synced before its
+  bytes are deleted. `open` sweeps `.tmp` files and blob directories with no entry. Ids that
+  are not a single safe path component are refused.
 - `HttpTransport` (ureq, rustls with `ring`, bundled roots) posts reports and puts attachments
   with `Authorization: Bearer <tester token>`. `200`/`201` create; `200`/`201`/`204` store an
   attachment and `410` means the report is already complete. `401`/`403` map to
