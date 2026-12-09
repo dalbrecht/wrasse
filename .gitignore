@@ -1,0 +1,15 @@
+# Test coverage output
+coverage/
+
+# Standards temporary files
+.standards_tmp/
+.standards-pending/
+
+# Backup files
+.cursorrules.backup
+*.pre-standards-setup
+
+# Agent worktree root (proc-04 Worktree Hygiene; worktree_dir: in .standards.yml)
+.claude/worktrees/
+
+# Note: .standards.yml should be committed — it is the project's declared config.

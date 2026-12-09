@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make ci)",
+      "Bash(make check)",
+      "Bash(make lint)",
+      "Bash(make test)",
+      "Bash(make fmt)",
+      "Bash(make ls)",
+      "Bash(make seed)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git branch*)",
+      "Bash(git worktree*)",
+      "Bash(cargo test*)",
+      "Bash(cargo check*)",
+      "Bash(cargo clippy*)",
+      "Bash(cargo fmt*)",
+      "Bash(cargo build*)",
+      "Bash(cargo run*)",
+      "Bash(cargo audit*)",
+      "Bash(cargo deny*)",
+      "Bash(cargo doc*)",
+      "Bash(swift build*)",
+      "Bash(swift test*)",
+      "Bash(swift package *)",
+      "Bash(swiftlint *)",
+      "Bash(swiftformat *)",
+      "Bash(swift format*)",
+      "Bash(swift-format *)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git reset --hard*)",
+      "Bash(rm -rf*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}
