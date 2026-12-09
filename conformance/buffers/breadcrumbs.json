@@ -1,0 +1,81 @@
+{
+  "description": "Breadcrumbs: newest 20 routes; empty routes ignored; a repeat of the newest route not recorded; routes cut to 256 characters.",
+  "cases": [
+    {
+      "name": "repeats and empty ignored",
+      "push": [
+        "home",
+        "home",
+        "",
+        "trip/abc",
+        "home"
+      ],
+      "expected": [
+        "home",
+        "trip/abc",
+        "home"
+      ]
+    },
+    {
+      "name": "keeps newest twenty",
+      "push": [
+        "screen/0",
+        "screen/1",
+        "screen/2",
+        "screen/3",
+        "screen/4",
+        "screen/5",
+        "screen/6",
+        "screen/7",
+        "screen/8",
+        "screen/9",
+        "screen/10",
+        "screen/11",
+        "screen/12",
+        "screen/13",
+        "screen/14",
+        "screen/15",
+        "screen/16",
+        "screen/17",
+        "screen/18",
+        "screen/19",
+        "screen/20",
+        "screen/21",
+        "screen/22",
+        "screen/23",
+        "screen/24"
+      ],
+      "expected": [
+        "screen/5",
+        "screen/6",
+        "screen/7",
+        "screen/8",
+        "screen/9",
+        "screen/10",
+        "screen/11",
+        "screen/12",
+        "screen/13",
+        "screen/14",
+        "screen/15",
+        "screen/16",
+        "screen/17",
+        "screen/18",
+        "screen/19",
+        "screen/20",
+        "screen/21",
+        "screen/22",
+        "screen/23",
+        "screen/24"
+      ]
+    },
+    {
+      "name": "long route cut",
+      "push": [
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      ],
+      "expected": [
+        "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      ]
+    }
+  ]
+}
