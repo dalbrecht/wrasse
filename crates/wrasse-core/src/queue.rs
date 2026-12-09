@@ -325,10 +325,8 @@ pub fn flush(
     if stored_halt.is_some() && halted_until.is_none() {
         store.set_halted_until(None)?;
     }
-    let mut remaining = Vec::new();
     for mut entry in entries {
         if halted_until.is_some() || !is_due(&entry, now_time) {
-            remaining.push(entry);
             continue;
         }
         match send(store, transport, &mut entry)? {
@@ -361,23 +359,38 @@ pub fn flush(
                     store.set_halted_until(Some(&until.to_string()))?;
                     halted_until = Some(until);
                 }
-                remaining.push(entry);
             }
             Step::Unreadable(error) => {
                 schedule_retry(store, &mut entry, now_time, None, error.to_string())?;
-                remaining.push(entry);
             }
         }
     }
-    outcome.remaining = remaining.len();
-    // Entries skipped because the server is down or limiting wait for it to recover.
-    let floor = halted_until.unwrap_or(now_time);
-    outcome.retry_at = remaining
+    // Read back rather than counting this flush's own entries: a shell may queue reports while
+    // a flush waits on the network, and those must be counted and scheduled too.
+    (outcome.remaining, outcome.retry_at) = pending(store, now)?;
+    Ok(outcome)
+}
+
+/// How many reports wait in the store and the earliest RFC 3339 time worth flushing again, as of
+/// `now`: each entry's own backoff, but never before a queue-wide cooldown ends. `None` when the
+/// queue is empty.
+///
+/// # Errors
+/// [`QueueError::InvalidTime`] for a bad `now` or stored cooldown, or [`QueueError::Store`].
+pub fn pending(store: &dyn QueueStore, now: &str) -> Result<(usize, Option<String>), QueueError> {
+    let now_time = parse_time(now)?;
+    let entries = store.entries()?;
+    // Entries wait for a server that is down or limiting to recover.
+    let floor = match store.halted_until()? {
+        Some(text) => parse_time(&text)?.max(now_time),
+        None => now_time,
+    };
+    let retry_at = entries
         .iter()
         .map(|entry| due_time(entry, now_time).max(floor))
         .min()
         .map(|time| time.to_string());
-    Ok(outcome)
+    Ok((entries.len(), retry_at))
 }
 
 enum Step {

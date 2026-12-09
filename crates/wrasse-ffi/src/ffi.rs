@@ -246,8 +246,9 @@ impl From<FlushOutcome> for FlushResult {
 /// a flush waiting on the network never holds the lock a submit needs to enqueue.
 ///
 /// A submit may therefore enqueue while a flush is under way. The flush works from the entries
-/// it read at its start, and the new report waits for the next flush. Each store call is
-/// atomic on disk (`FileQueueStore`), so the two never see a half-written entry.
+/// it read at its start and the new report waits for the next flush; the flush's result is read
+/// back from the store at its end (`queue::pending`), so it still counts the new report. Each
+/// store call is atomic on disk (`FileQueueStore`), so the two never see a half-written entry.
 struct LockedStore<'store>(&'store Mutex<FileQueueStore>);
 
 impl QueueStore for LockedStore<'_> {
@@ -255,12 +256,24 @@ impl QueueStore for LockedStore<'_> {
         lock(self.0).entries()
     }
 
+    /// A flush only ever updates the progress of an entry it read. If a concurrent submit
+    /// evicted that entry (the queue's caps) while the request was on the network, its bytes are
+    /// gone, so writing the progress back would resurrect an entry that can never upload. The
+    /// check and the write happen under one lock.
     fn put(
         &mut self,
         entry: &queue::QueueEntry,
         attachments: &[(String, Vec<u8>)],
     ) -> Result<(), queue::StoreError> {
-        lock(self.0).put(entry, attachments)
+        let mut store = lock(self.0);
+        let is_still_queued = store
+            .entries()?
+            .iter()
+            .any(|queued| queued.id() == entry.id());
+        if is_still_queued {
+            store.put(entry, attachments)?;
+        }
+        Ok(())
     }
 
     fn attachment(

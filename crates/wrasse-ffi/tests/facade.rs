@@ -300,29 +300,59 @@ fn should_report_a_queue_store_that_fails() {
     ));
 }
 
-#[test]
-fn should_queue_a_report_while_a_flush_waits_on_the_server() {
-    let directory = tempfile::tempdir().unwrap();
+/// A server for `requests` requests that holds each until `release` fires, answers the first
+/// with `first_status` and the rest with `503`, and reports each request's arrival.
+fn held_server(
+    requests: usize,
+    first_status: &'static str,
+) -> (String, mpsc::Receiver<()>, mpsc::Sender<()>, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = format!("http://{}/", listener.local_addr().unwrap());
     let (request_seen, request_arrived) = mpsc::channel();
     let (release, released) = mpsc::channel::<()>();
-    // Holds the first request until the test has queued a second report, then refuses it.
     let server = thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        let mut reader = BufReader::new(stream);
-        let mut request_line = String::new();
-        reader.read_line(&mut request_line).unwrap();
-        request_seen.send(()).unwrap();
-        released.recv().unwrap();
-        let mut stream = reader.into_inner();
-        stream
-            .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-            .unwrap();
+        let mut status = first_status;
+        for stream in listener.incoming().take(requests) {
+            let mut reader = BufReader::new(stream.unwrap());
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap() == 0 || line.trim_end().is_empty() {
+                    break;
+                }
+                if let Some((name, value)) = line.split_once(':')
+                    && name.eq_ignore_ascii_case("content-length")
+                {
+                    length = value.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            if request_seen.send(()).is_err() || released.recv().is_err() {
+                return;
+            }
+            let reply =
+                format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            reader.into_inner().write_all(reply.as_bytes()).unwrap();
+            status = "503 Service Unavailable";
+        }
     });
+    (endpoint, request_arrived, release, server)
+}
+
+fn report_id(index: usize) -> String {
+    format!("01JF3K8Z9Q4V7M2N5P6R8T{index:04}")
+}
+
+#[test]
+fn should_queue_and_count_a_report_while_a_flush_waits_on_the_server() {
+    let directory = tempfile::tempdir().unwrap();
+    let (endpoint, request_arrived, release, server) = held_server(1, "201 Created");
     let wrasse = Wrasse::new(&config(&endpoint, directory.path())).unwrap();
     let first = wrasse.begin_report(&trigger(REPORT_ID)).unwrap();
-    wrasse.submit(first, bug("first")).unwrap();
+    let mut without_logs = bug("first");
+    without_logs.include_logs = false;
+    wrasse.submit(first, without_logs).unwrap();
 
     let flushing = Arc::clone(&wrasse);
     let flush = thread::spawn(move || flushing.flush_queue(NOW).unwrap());
@@ -342,8 +372,60 @@ fn should_queue_a_report_while_a_flush_waits_on_the_server() {
     release.send(()).unwrap();
     assert_eq!(queue_len, Ok(2), "submit waited for the flush");
 
+    // The first report went through, and the result still counts the one queued meanwhile.
     let flushed = flush.join().unwrap();
-    assert_eq!(flushed.sent, Vec::<String>::new());
+    assert_eq!(flushed.sent, vec![REPORT_ID.to_owned()]);
+    assert_eq!(flushed.remaining, 1);
+    assert_eq!(flushed.retry_at.as_deref(), Some(NOW));
+    drop(release);
     server.join().unwrap();
-    assert_eq!(wrasse.queue_len().unwrap(), 2);
+    assert_eq!(wrasse.queue_len().unwrap(), 1);
+}
+
+#[test]
+fn should_not_resurrect_a_report_evicted_while_it_uploads() {
+    let directory = tempfile::tempdir().unwrap();
+    let (endpoint, request_arrived, release, server) = held_server(2, "201 Created");
+    let wrasse = Wrasse::new(&config(&endpoint, directory.path())).unwrap();
+    // A full queue: 50 reports, the oldest with a screenshot whose upload comes second.
+    for index in 0..50 {
+        let draft = wrasse.begin_report(&trigger(&report_id(index))).unwrap();
+        wrasse
+            .attach(
+                draft,
+                AttachmentType::Screenshot,
+                "image/png",
+                vec![1],
+                None,
+            )
+            .unwrap();
+        wrasse.submit(draft, bug("full")).unwrap();
+    }
+
+    let flushing = Arc::clone(&wrasse);
+    let flush = thread::spawn(move || flushing.flush_queue(NOW).unwrap());
+    request_arrived
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap();
+
+    // While the oldest report's POST is held, a 51st report evicts it, bytes and all.
+    let draft = wrasse.begin_report(&trigger(&report_id(50))).unwrap();
+    let submitted = wrasse.submit(draft, bug("one more")).unwrap();
+    assert_eq!(submitted.dropped.len(), 1);
+    assert_eq!(submitted.dropped[0].id, report_id(0));
+    release.send(()).unwrap();
+    request_arrived
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap();
+    release.send(()).unwrap();
+
+    let flushed = flush.join().unwrap();
+    drop(release);
+    server.join().unwrap();
+    assert_eq!(flushed.remaining, 50);
+    assert_eq!(wrasse.queue_len().unwrap(), 50);
+    let evicted = directory
+        .path()
+        .join(format!("entries/{}.json", report_id(0)));
+    assert!(!evicted.exists(), "the flush wrote the evicted entry back");
 }
