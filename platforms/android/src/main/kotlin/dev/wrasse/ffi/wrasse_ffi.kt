@@ -755,6 +755,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_wrasse_ffi_checksum_method_wrasse_log_line(
     ): Int
+    external fun uniffi_wrasse_ffi_checksum_method_wrasse_prepare(
+    ): Int
     external fun uniffi_wrasse_ffi_checksum_method_wrasse_queue_len(
     ): Int
     external fun uniffi_wrasse_ffi_checksum_method_wrasse_screen_changed(
@@ -800,6 +802,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_wrasse_ffi_fn_method_wrasse_log_line(`ptr`: Long,`level`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_wrasse_ffi_fn_method_wrasse_prepare(`ptr`: Long,`draft`: Long,`form`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_wrasse_ffi_fn_method_wrasse_queue_len(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_wrasse_ffi_fn_method_wrasse_screen_changed(`ptr`: Long,`route`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1371,6 +1375,16 @@ public interface WrasseInterface {
     fun `logLine`(`level`: LogLevel, `message`: kotlin.String)
     
     /**
+     * Builds, redacts and validates the report exactly as [`Wrasse::submit`] would, but neither
+     * queues it nor closes the draft: for a shell that shows the tester what will be sent, and
+     * for the golden vectors, which compare the finished report on every platform.
+     *
+     * # Errors
+     * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow.
+     */
+    fun `prepare`(`draft`: kotlin.ULong, `form`: ReportForm): PreparedReport
+    
+    /**
      * How many reports wait in the offline queue.
      *
      * # Errors
@@ -1634,6 +1648,30 @@ open class Wrasse: Disposable, AutoCloseable, WrasseInterface
 
     
     /**
+     * Builds, redacts and validates the report exactly as [`Wrasse::submit`] would, but neither
+     * queues it nor closes the draft: for a shell that shows the tester what will be sent, and
+     * for the golden vectors, which compare the finished report on every platform.
+     *
+     * # Errors
+     * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow.
+     */
+    @Throws(WrasseException::class)override fun `prepare`(`draft`: kotlin.ULong, `form`: ReportForm): PreparedReport {
+            return FfiConverterTypePreparedReport.lift(
+    callWithHandle {
+    uniffiRustCallWithError(WrasseException) { _status ->
+    UniffiLib.uniffi_wrasse_ffi_fn_method_wrasse_prepare(
+        it,
+        
+        FfiConverterULong.lower(`draft`),
+        FfiConverterTypeReportForm.lower(`form`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * How many reports wait in the offline queue.
      *
      * # Errors
@@ -1846,6 +1884,108 @@ public object FfiConverterTypeFlushResult: FfiConverterRustBuffer<FlushResult> {
             FfiConverterSequenceTypeDroppedReport.write(value.`dropped`, buf)
             FfiConverterUInt.write(value.`remaining`, buf)
             FfiConverterOptionalString.write(value.`retryAt`, buf)
+    }
+}
+
+
+
+/**
+ * One attachment of a [`PreparedReport`].
+ */
+data class PreparedAttachment (
+    /**
+     * The id the report's `attachments[]` uses, such as `att_1`.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * The bytes that would be uploaded.
+     */
+    var `bytes`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePreparedAttachment: FfiConverterRustBuffer<PreparedAttachment> {
+    override fun read(buf: ByteBuffer): PreparedAttachment {
+        return PreparedAttachment(
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PreparedAttachment) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterByteArray.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: PreparedAttachment, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterByteArray.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
+ * The result of [`Wrasse::prepare`]: the report exactly as [`Wrasse::submit`] would queue it.
+ */
+data class PreparedReport (
+    /**
+     * The report's id (the trigger's ULID).
+     */
+    var `reportId`: kotlin.String
+    , 
+    /**
+     * The redacted, validated report as JSON.
+     */
+    var `reportJson`: kotlin.String
+    , 
+    /**
+     * Its attachments, in the report's order; the logs come last when the form includes them.
+     */
+    var `attachments`: List<PreparedAttachment>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePreparedReport: FfiConverterRustBuffer<PreparedReport> {
+    override fun read(buf: ByteBuffer): PreparedReport {
+        return PreparedReport(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypePreparedAttachment.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PreparedReport) = (
+            FfiConverterString.allocationSize(value.`reportId`) +
+            FfiConverterString.allocationSize(value.`reportJson`) +
+            FfiConverterSequenceTypePreparedAttachment.allocationSize(value.`attachments`)
+    )
+
+    override fun write(value: PreparedReport, buf: ByteBuffer) {
+            FfiConverterString.write(value.`reportId`, buf)
+            FfiConverterString.write(value.`reportJson`, buf)
+            FfiConverterSequenceTypePreparedAttachment.write(value.`attachments`, buf)
     }
 }
 
@@ -2424,6 +2564,34 @@ public object FfiConverterSequenceTypeDroppedReport: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDroppedReport.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePreparedAttachment: FfiConverterRustBuffer<List<PreparedAttachment>> {
+    override fun read(buf: ByteBuffer): List<PreparedAttachment> {
+        val len = buf.getInt()
+        return List<PreparedAttachment>(len) {
+            FfiConverterTypePreparedAttachment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PreparedAttachment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePreparedAttachment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PreparedAttachment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePreparedAttachment.write(it, buf)
         }
     }
 }

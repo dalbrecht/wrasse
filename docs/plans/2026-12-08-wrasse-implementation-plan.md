@@ -163,9 +163,10 @@ shells; 11 hardening and the open-source release.
   `--remove-producers-section`, path remapping) — test: vitest loads the package. Built with
   the pinned wasm-bindgen CLI instead of wasm-pack, which cannot pass that flag; the queue waits
   for issue #22 (ADR 0009).
-- [ ] **Task 2.5:** `make golden`: Rust, Swift (XCTest), Kotlin (JUnit 5) and TypeScript
+- [x] **Task 2.5:** `make golden`: Rust, Swift (XCTest), Kotlin (JUnit 5) and TypeScript
   (vitest) harnesses replay `conformance/` through each binding — test: one deliberately
-  changed vector fails all four.
+  changed vector fails all four. The binding harnesses replay what the facades expose (config
+  and draft vectors, through a new `prepare`); Swift uses Swift Testing like the smoke tests.
 
 ### Phase 3: The server on Cloudflare
 

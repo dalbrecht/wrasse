@@ -16,8 +16,8 @@
 mod ffi;
 
 pub use ffi::{
-    AttachmentType, DroppedReport, FlushResult, LogLevel, ReportForm, Severity, SubmitResult,
-    Wrasse, WrasseError,
+    AttachmentType, DroppedReport, FlushResult, LogLevel, PreparedAttachment, PreparedReport,
+    ReportForm, Severity, SubmitResult, Wrasse, WrasseError,
 };
 
 uniffi::setup_scaffolding!();

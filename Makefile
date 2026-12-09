@@ -111,10 +111,18 @@ aar: ## Build the Android AAR (arm64-v8a, armeabi-v7a, x86_64; needs ANDROID_HOM
 ci-windows: ## WinUI package tests and binding drift (Windows runner)
 	$(call run_when_exists,platforms/windows,ci-windows,Phase 10 Task 10.1,dotnet test platforms/windows)
 
-ci-golden: ## Replay conformance/ golden vectors through every binding
+ci-golden: ## Replay conformance/ through the Rust core (each binding's own lane replays it through that binding)
 	$(call run_when_exists,conformance,ci-golden,Phase 1 Task 1.1,cargo test --workspace --test golden)
 
-golden: ci-golden ## Alias for ci-golden
+golden: ci-golden ## Replay conformance/ through Rust, TypeScript, Kotlin and, where swift exists, Swift
+	(cd packages/web && pnpm exec vitest run tests/golden.test.ts)
+	cargo build -p wrasse-ffi
+	(cd platforms/android && ./gradlew --no-daemon test --tests dev.wrasse.ffi.GoldenTest)
+	@if command -v swift >/dev/null 2>&1; then \
+		swift test --package-path platforms/apple --filter GoldenTests; \
+	else \
+		echo "golden: no swift here; the macOS lane (make ci-apple) replays the vectors through Swift"; \
+	fi
 
 gen-bindings: ## Regenerate the UniFFI Swift and Kotlin bindings from crates/wrasse-ffi
 	./scripts/gen-bindings.sh

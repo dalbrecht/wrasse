@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use wrasse_core::buffers::Level;
 use wrasse_core::config::{ConfigError, WrasseConfig};
-use wrasse_core::draft::{DraftError, DraftId, FormInput, Recorder, Trigger};
+use wrasse_core::draft::{DraftError, DraftId, FormInput, Recorder, Submission, Trigger};
 use wrasse_core::queue::{self, Dropped, FlushOutcome, QueueError, QueueStore};
 use wrasse_core::report::{self, AttachmentKind};
 use wrasse_runtime::{FileQueueStore, HttpTransport};
@@ -209,6 +209,43 @@ impl From<Dropped> for DroppedReport {
     }
 }
 
+/// One attachment of a [`PreparedReport`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PreparedAttachment {
+    /// The id the report's `attachments[]` uses, such as `att_1`.
+    pub id: String,
+    /// The bytes that would be uploaded.
+    pub bytes: Vec<u8>,
+}
+
+/// The result of [`Wrasse::prepare`]: the report exactly as [`Wrasse::submit`] would queue it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PreparedReport {
+    /// The report's id (the trigger's ULID).
+    pub report_id: String,
+    /// The redacted, validated report as JSON.
+    pub report_json: String,
+    /// Its attachments, in the report's order; the logs come last when the form includes them.
+    pub attachments: Vec<PreparedAttachment>,
+}
+
+impl From<Submission> for PreparedReport {
+    fn from(submission: Submission) -> Self {
+        Self {
+            report_id: submission.report.id.clone(),
+            report_json: submission.report.to_json(),
+            attachments: submission
+                .attachments
+                .into_iter()
+                .map(|attachment| PreparedAttachment {
+                    id: attachment.reference.id,
+                    bytes: attachment.bytes,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// The result of [`Wrasse::submit`].
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SubmitResult {
@@ -376,6 +413,18 @@ impl Wrasse {
     /// Closes a draft without sending it. Discarding an unknown draft does nothing.
     pub fn discard(&self, draft: u64) {
         lock(&self.recorder).discard(DraftId(draft));
+    }
+
+    /// Builds, redacts and validates the report exactly as [`Wrasse::submit`] would, but neither
+    /// queues it nor closes the draft: for a shell that shows the tester what will be sent, and
+    /// for the golden vectors, which compare the finished report on every platform.
+    ///
+    /// # Errors
+    /// [`WrasseError::Draft`] for an unknown draft or a form the config does not allow.
+    pub fn prepare(&self, draft: u64, form: ReportForm) -> Result<PreparedReport, WrasseError> {
+        Ok(lock(&self.recorder)
+            .prepare(DraftId(draft), form.into())?
+            .into())
     }
 
     /// Builds, redacts and validates the report, and puts it in the offline queue. Nothing is

@@ -185,6 +185,9 @@ impl Facade {
             "screenshot" => AttachmentKind::Screenshot,
             "recording" => AttachmentKind::Recording,
             "file" => AttachmentKind::File,
+            // Named so the core refuses it with the same `reserved_attachment_kind` as on every
+            // other platform (the golden draft trace checks).
+            "logs" => AttachmentKind::Logs,
             other => {
                 return Err(draft_error(
                     "invalid_attachment_type",
@@ -341,6 +344,10 @@ mod tests {
         let draft = facade.begin_report(&trigger(REPORT_ID)).unwrap();
         let error = facade
             .attach(draft, "logs", "text/plain", vec![1], None)
+            .unwrap_err();
+        assert_eq!(error.code, "reserved_attachment_kind");
+        let error = facade
+            .attach(draft, "video", "video/mp4", vec![1], None)
             .unwrap_err();
         assert_eq!(error.code, "invalid_attachment_type");
         let error = facade

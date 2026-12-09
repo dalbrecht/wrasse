@@ -285,6 +285,11 @@ RustBuffer uniffi_wrasse_ffi_fn_method_wrasse_flush_queue(uint64_t ptr, RustBuff
 void uniffi_wrasse_ffi_fn_method_wrasse_log_line(uint64_t ptr, RustBuffer level, RustBuffer message, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_FN_METHOD_WRASSE_PREPARE
+#define UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_FN_METHOD_WRASSE_PREPARE
+RustBuffer uniffi_wrasse_ffi_fn_method_wrasse_prepare(uint64_t ptr, uint64_t draft, RustBuffer form, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_FN_METHOD_WRASSE_QUEUE_LEN
 #define UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_FN_METHOD_WRASSE_QUEUE_LEN
 uint32_t uniffi_wrasse_ffi_fn_method_wrasse_queue_len(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -587,6 +592,12 @@ uint16_t uniffi_wrasse_ffi_checksum_method_wrasse_flush_queue(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_CHECKSUM_METHOD_WRASSE_LOG_LINE
 #define UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_CHECKSUM_METHOD_WRASSE_LOG_LINE
 uint16_t uniffi_wrasse_ffi_checksum_method_wrasse_log_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_CHECKSUM_METHOD_WRASSE_PREPARE
+#define UNIFFI_FFIDEF_UNIFFI_WRASSE_FFI_CHECKSUM_METHOD_WRASSE_PREPARE
+uint16_t uniffi_wrasse_ffi_checksum_method_wrasse_prepare(void
     
 );
 #endif

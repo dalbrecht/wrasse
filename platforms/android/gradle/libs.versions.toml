@@ -9,6 +9,8 @@ android-gradle = "8.11.1"
 jna = "5.18.1"
 junit = "5.14.5"
 kotest = "5.9.1"
+# The golden-vector harness parses conformance/ with it (tests only); 1.7.x is built for Kotlin 2.0.
+kotlinx-serialization = "1.7.3"
 
 [libraries]
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
@@ -16,6 +18,7 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core-jvm", version.ref = "kotest" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

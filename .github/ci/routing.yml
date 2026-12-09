@@ -29,6 +29,7 @@ js: # make ci-js — wasm drift, lint, build, audit and tests for the pnpm works
   - "Cargo.toml"
   - "Cargo.lock"
   - "scripts/build-wasm.sh"
+  - "conformance/**"
   - "package.json"
   - "pnpm-lock.yaml"
   - "pnpm-workspace.yaml"
@@ -61,6 +62,7 @@ apple: # make ci-apple — Swift package tests and UniFFI Swift drift (macOS run
   - "scripts/gen-bindings.sh"
   - "scripts/regen-bindings-fix.sh"
   - "scripts/build-xcframework.sh"
+  - "conformance/**"
   - ".swift-format"
 
 android: # make ci-android — Kotlin library tests and UniFFI Kotlin drift
@@ -74,6 +76,7 @@ android: # make ci-android — Kotlin library tests and UniFFI Kotlin drift
   - "scripts/gen-bindings.sh"
   - "scripts/regen-bindings-fix.sh"
   - "scripts/build-aar.sh"
+  - "conformance/**"
 
 windows: # make ci-windows — WinUI package tests and binding drift (Windows runner)
   - "platforms/windows/**"
@@ -81,7 +84,7 @@ windows: # make ci-windows — WinUI package tests and binding drift (Windows ru
   - "crates/wrasse-core/**"
   - "crates/wrasse-ffi/**"
 
-golden: # make ci-golden — golden vectors replayed through every binding
+golden: # make ci-golden — golden vectors through the Rust core; the binding lanes above replay them too
   - "conformance/**"
   - "crates/wrasse-core/**"
   - "crates/wrasse-ffi/**"
