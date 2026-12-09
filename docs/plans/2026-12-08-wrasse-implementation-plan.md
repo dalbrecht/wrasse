@@ -159,8 +159,10 @@ shells; 11 hardening and the open-source release.
   smoke test per symbol from Swift and Kotlin.
 - [x] **Task 2.3:** XCFramework build (iOS device, iOS simulator, macOS) and Android AAR via
   `cargo-ndk` (arm64-v8a, armeabi-v7a, x86_64); host triple recorded beside each binding.
-- [ ] **Task 2.4:** `wrasse-wasm` + `packages/web` wrapper (wasm-pack pinned,
-  `--remove-producers-section`, path remapping) — test: vitest loads the package.
+- [x] **Task 2.4:** `wrasse-wasm` + `packages/web` wrapper (wasm-pack pinned,
+  `--remove-producers-section`, path remapping) — test: vitest loads the package. Built with
+  the pinned wasm-bindgen CLI instead of wasm-pack, which cannot pass that flag; the queue waits
+  for issue #22 (ADR 0009).
 - [ ] **Task 2.5:** `make golden`: Rust, Swift (XCTest), Kotlin (JUnit 5) and TypeScript
   (vitest) harnesses replay `conformance/` through each binding — test: one deliberately
   changed vector fails all four.

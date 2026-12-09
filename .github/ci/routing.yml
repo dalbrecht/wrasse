@@ -22,8 +22,13 @@ rs: # make ci-rs — fmt, clippy, tests, coverage, deny, audit for the Cargo wor
   - "rustfmt.toml"
   - "scripts/coverage.sh"
 
-js: # make ci-js — lint, build, audit and tests for the pnpm workspace
+js: # make ci-js — wasm drift, lint, build, audit and tests for the pnpm workspace
   - "packages/**"
+  - "crates/wrasse-core/**"
+  - "crates/wrasse-wasm/**"
+  - "Cargo.toml"
+  - "Cargo.lock"
+  - "scripts/build-wasm.sh"
   - "package.json"
   - "pnpm-lock.yaml"
   - "pnpm-workspace.yaml"

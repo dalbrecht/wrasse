@@ -31,7 +31,7 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
 .PHONY: gen-schema ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
-	gen-bindings check-bindings xcframework ios-build aar coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
+	gen-bindings check-bindings wasm check-wasm xcframework ios-build aar coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
 ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
 
@@ -71,7 +71,9 @@ ci-rs: ## Rust gate: fmt, clippy, tests, coverage, deny, audit
 coverage: ## Enforce line coverage: 95% workspace, 100% for wrasse-core and wrasse-server
 	./scripts/coverage.sh
 
-ci-js: ## pnpm workspace gate: install, lint, full build, audit, tests with coverage
+ci-js: ## pnpm workspace gate: wasm drift and clippy, install, lint, full build, audit, tests with coverage
+	$(MAKE) check-wasm
+	cargo clippy --locked -p wrasse-wasm --target wasm32-unknown-unknown -- -D warnings
 	pnpm install --frozen-lockfile
 	pnpm run lint
 	pnpm run build
@@ -119,6 +121,12 @@ gen-bindings: ## Regenerate the UniFFI Swift and Kotlin bindings from crates/wra
 
 check-bindings: ## Binding drift gate: fail when a committed binding differs from a fresh generation
 	./scripts/gen-bindings.sh --check
+
+wasm: ## Build crates/wrasse-wasm into packages/web/wasm (needs the pinned wasm-bindgen CLI)
+	./scripts/build-wasm.sh
+
+check-wasm: ## Wasm drift gate: fail when packages/web/wasm differs from a cold build
+	./scripts/build-wasm.sh --check
 
 gen-schema: ## Regenerate conformance/schema/ from the Rust report types
 	WRASSE_BLESS=1 cargo test -p wrasse-core --test golden should_match_the_committed_json_schema

@@ -38,5 +38,16 @@ rustls = { version = "0.23.48", default-features = false, features = ["std", "ri
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 # Pinned exactly: the generated Swift and Kotlin must match the scaffolding the crate exports.
 uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+# The wasm-bindgen CLI that `make wasm` installs must match this exactly.
+wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
+js-sys = { version = "=0.3.107", default-features = false, features = ["std"] }
 wrasse-core = { path = "crates/wrasse-core", version = "0.0.0" }
 wrasse-runtime = { path = "crates/wrasse-runtime", version = "0.0.0" }
+
+# The web package's wasm (`make wasm`): small, and one codegen unit so every host builds the
+# same bytes for the committed module.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1

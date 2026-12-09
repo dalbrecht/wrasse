@@ -12,6 +12,7 @@
 | [ADR 0006: Extend reef-ui and theme at runtime](adr/0006-extend-reef-ui-and-theme-at-runtime.md) | ADR | live |
 | [ADR 0007: Blocking ureq transport with rustls and ring](adr/0007-blocking-ureq-transport-with-ring.md) | ADR | live |
 | [ADR 0008: A UniFFI object facade, bindings generated from source](adr/0008-uniffi-object-facade.md) | ADR | live |
+| [ADR 0009: A wasm recorder facade and a committed, reproducible module](adr/0009-wasm-facade-and-committed-module.md) | ADR | live |
 | [Phase 0 verification](verification/2026-12-09-phase-0-foundation.md) | Verification | historical |
 | [Task 1.1 report schema verification](verification/2026-12-09-phase-1-report-schema.md) | Verification | historical |
 | [Task 1.2 redaction verification](verification/2026-12-09-phase-1-redaction.md) | Verification | historical |
@@ -22,5 +23,6 @@
 | [Task 2.1 runtime verification](verification/2026-12-09-phase-2-runtime.md) | Verification | historical |
 | [Task 2.2 UniFFI bindings verification](verification/2026-12-09-phase-2-ffi.md) | Verification | historical |
 | [Task 2.3 XCFramework and AAR verification](verification/2026-12-09-phase-2-native-packages.md) | Verification | historical |
+| [Task 2.4 wasm and web package verification](verification/2026-12-09-phase-2-wasm.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |
