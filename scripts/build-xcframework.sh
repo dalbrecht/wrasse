@@ -30,7 +30,16 @@ done
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-library() { echo "target/$1/$PROFILE/libwrasse_ffi.a"; }
+# Ask Cargo where it wrote the libraries: CARGO_TARGET_DIR or a config's target-dir moves them out
+# of the checkout, and the dev profile's directory is named debug.
+target_directory="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
+if [ -z "$target_directory" ]; then
+  echo "error: cargo metadata did not report a target directory" >&2
+  exit 1
+fi
+profile_directory="$PROFILE"
+[ "$PROFILE" = "dev" ] && profile_directory="debug"
+library() { echo "$target_directory/$1/$profile_directory/libwrasse_ffi.a"; }
 
 # One library per platform: lipo joins the two architectures of the simulator and of macOS.
 mkdir -p "$work/ios-sim" "$work/macos" "$work/headers"
