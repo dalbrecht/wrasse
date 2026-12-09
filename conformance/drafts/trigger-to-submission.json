@@ -114,7 +114,7 @@
       "created_at": "2026-12-08T23:41:07Z",
       "kind": "bug",
       "severity": "annoying",
-      "note": "Card overlaps the tab bar; mail [email], order ORD-7",
+      "note": "Card overlaps the tab bar; mail [email], order [order]",
       "tags": [
         "layout"
       ],
