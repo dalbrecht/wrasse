@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use wrasse_core::buffers::{Breadcrumbs, Level, LogBuffer};
 use wrasse_core::config::WrasseConfig;
+use wrasse_core::draft::{FormInput, Recorder, Submission, Trigger};
 use wrasse_core::redaction::{RedactionRule, Redactor};
+use wrasse_core::report::AttachmentKind;
 use wrasse_core::report::{FeedbackReport, json_schema};
 
 fn conformance(relative: &str) -> PathBuf {
@@ -286,6 +288,64 @@ fn should_reject_every_invalid_golden_config_naming_its_field() {
                 .iter()
                 .any(|fix| message.contains(fix)),
             "{name}: {message} does not say how to fix it"
+        );
+    }
+}
+
+fn replay_draft_steps(recorder: &mut Recorder, steps: &[Value]) -> Option<Submission> {
+    let mut draft = None;
+    let mut submission = None;
+    for step in steps {
+        match step["op"].as_str().unwrap() {
+            "screen_changed" => recorder.screen_changed(step["route"].as_str().unwrap()),
+            "log_line" => recorder.log_line(
+                serde_json::from_value::<Level>(step["level"].clone()).unwrap(),
+                step["message"].as_str().unwrap(),
+            ),
+            "begin_report" => {
+                let trigger: Trigger = serde_json::from_value(step["trigger"].clone()).unwrap();
+                draft = Some(recorder.begin_report(trigger).unwrap());
+            }
+            "attach" => {
+                let kind: AttachmentKind = serde_json::from_value(step["kind"].clone()).unwrap();
+                let bytes = vec![0; usize::try_from(step["bytes"].as_u64().unwrap()).unwrap()];
+                let annotated = step["annotated"].as_bool();
+                recorder
+                    .attach(
+                        draft.unwrap(),
+                        kind,
+                        step["mime"].as_str().unwrap(),
+                        bytes,
+                        annotated,
+                    )
+                    .unwrap();
+            }
+            "submit" => {
+                let form: FormInput = serde_json::from_value(step["form"].clone()).unwrap();
+                submission = Some(recorder.submit(draft.unwrap(), form).unwrap());
+            }
+            other => panic!("unknown draft step {other}"),
+        }
+    }
+    submission
+}
+
+#[test]
+fn should_replay_every_golden_draft_trace() {
+    for (name, json) in vectors("drafts") {
+        let vector: Value = serde_json::from_str(&json).unwrap();
+        let config: WrasseConfig = serde_json::from_value(vector["config"].clone()).unwrap();
+        let mut recorder = Recorder::new(config.activate().unwrap());
+        let submission =
+            replay_draft_steps(&mut recorder, vector["steps"].as_array().unwrap()).unwrap();
+        let expected =
+            FeedbackReport::from_json(&vector["expected"]["report"].to_string()).unwrap();
+        assert_eq!(submission.report, expected, "{name}: report");
+        let logs = submission.attachments.last().unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&logs.bytes),
+            vector["expected"]["logs"].as_str().unwrap(),
+            "{name}: logs"
         );
     }
 }

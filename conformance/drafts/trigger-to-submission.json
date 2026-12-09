@@ -1,0 +1,168 @@
+{
+  "description": "A draft freezes route, breadcrumbs, logs and state at begin_report; submit adds the form, redacts and appends the logs attachment. Attachment bytes are zeros of the given length.",
+  "config": {
+    "endpoint": "https://wrasse.example.com:8443/team-a/",
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "9f2c1ab",
+      "channel": "testflight"
+    },
+    "queue_dir": "/var/mobile/Containers/Data/wrasse-queue",
+    "tester_token": "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y.s3cr3t",
+    "redaction": [
+      {
+        "name": "order",
+        "pattern": "ORD-\\d+",
+        "replace": "[order]"
+      }
+    ],
+    "kinds": [
+      "bug",
+      "idea",
+      "perf"
+    ]
+  },
+  "steps": [
+    {
+      "op": "screen_changed",
+      "route": "home"
+    },
+    {
+      "op": "log_line",
+      "level": "info",
+      "message": "loaded trip abc"
+    },
+    {
+      "op": "screen_changed",
+      "route": "trip/abc"
+    },
+    {
+      "op": "log_line",
+      "level": "warn",
+      "message": "retrying with Authorization: Bearer abc123"
+    },
+    {
+      "op": "begin_report",
+      "trigger": {
+        "now": "2026-12-08T23:41:07Z",
+        "id": "01JF3K8Z9Q4V7M2N5P6R8T0W1X",
+        "platform": {
+          "os": "ios",
+          "os_version": "26.1",
+          "device": "iPhone17,1",
+          "locale": "en-US",
+          "screen": {
+            "w": 402,
+            "h": 874,
+            "scale": 3.0,
+            "orientation": "landscape"
+          },
+          "theme": "dark"
+        },
+        "state": {
+          "trip_id": "abc",
+          "lat": 37.774929,
+          "contact": "ann@example.com"
+        },
+        "feature_flags": {
+          "new_cards": true
+        }
+      }
+    },
+    {
+      "op": "screen_changed",
+      "route": "feedback/form"
+    },
+    {
+      "op": "log_line",
+      "level": "info",
+      "message": "form opened"
+    },
+    {
+      "op": "attach",
+      "kind": "screenshot",
+      "mime": "image/png",
+      "bytes": 412880,
+      "annotated": true
+    },
+    {
+      "op": "submit",
+      "form": {
+        "kind": "bug",
+        "severity": "annoying",
+        "note": "Card overlaps the tab bar; mail ann@example.com, order ORD-7",
+        "tags": [
+          "layout"
+        ],
+        "include_logs": true
+      }
+    }
+  ],
+  "expected": {
+    "report": {
+      "schema": 1,
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W1X",
+      "created_at": "2026-12-08T23:41:07Z",
+      "kind": "bug",
+      "severity": "annoying",
+      "note": "Card overlaps the tab bar; mail [email], order [order]",
+      "tags": [
+        "layout"
+      ],
+      "app": {
+        "id": "awayteam",
+        "version": "1.4.0",
+        "build": "212",
+        "commit": "9f2c1ab",
+        "channel": "testflight"
+      },
+      "platform": {
+        "os": "ios",
+        "os_version": "26.1",
+        "device": "iPhone17,1",
+        "locale": "en-US",
+        "screen": {
+          "w": 402,
+          "h": 874,
+          "scale": 3.0,
+          "orientation": "landscape"
+        },
+        "theme": "dark"
+      },
+      "context": {
+        "route": "trip/abc",
+        "breadcrumbs": [
+          "home",
+          "trip/abc"
+        ],
+        "state": {
+          "trip_id": "abc",
+          "lat": 37.77,
+          "contact": "[email]"
+        },
+        "feature_flags": {
+          "new_cards": true
+        }
+      },
+      "reporter": {},
+      "attachments": [
+        {
+          "id": "att_1",
+          "type": "screenshot",
+          "mime": "image/png",
+          "bytes": 412880,
+          "annotated": true
+        },
+        {
+          "id": "att_2",
+          "type": "logs",
+          "mime": "text/plain; charset=utf-8",
+          "bytes": 70
+        }
+      ]
+    },
+    "logs": "INFO loaded trip abc\nWARN retrying with Authorization: Bearer [token]\n"
+  }
+}
