@@ -160,6 +160,17 @@ impl ReportQuery {
     }
 }
 
+/// The `updated_at` for a write that replaces a row last updated at `seen`: `now`, but always
+/// at least a millisecond after `seen`. Conditional writes compare `updated_at`, so every write
+/// must change it, even when the clock has not moved (or moved back) since the last one.
+#[must_use]
+pub fn next_updated_at(seen: Timestamp, now: Timestamp) -> Timestamp {
+    let next = seen
+        .checked_add(jiff::SignedDuration::from_millis(1))
+        .unwrap_or(seen);
+    now.max(next)
+}
+
 /// The blob key for an attachment: `{app_id}/{yyyy}/{mm}/{report_id}/{att_id}.{ext}` (spec:
 /// Storage), dated by when the server received the report.
 #[must_use]
@@ -201,6 +212,20 @@ pub fn extension_for(mime: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn should_move_updated_at_on_even_when_the_clock_has_not() {
+        let seen: Timestamp = "2026-12-09T10:00:00Z".parse().unwrap();
+        let later: Timestamp = "2026-12-09T10:05:00Z".parse().unwrap();
+        assert_eq!(next_updated_at(seen, later), later);
+        let just_after: Timestamp = "2026-12-09T10:00:00.001Z".parse().unwrap();
+        assert_eq!(next_updated_at(seen, seen), just_after);
+        assert_eq!(
+            next_updated_at(later, seen),
+            "2026-12-09T10:05:00.001Z".parse().unwrap()
+        );
+        assert_eq!(next_updated_at(Timestamp::MAX, seen), Timestamp::MAX);
+    }
 
     #[test]
     fn should_build_the_spec_blob_key_dated_by_receipt() {

@@ -436,3 +436,29 @@ fn should_refuse_a_report_that_redaction_grows_a_field_past_its_limit() {
     );
     assert_eq!(block_on(fixture.meta.report(REPORT_ID)).unwrap(), None);
 }
+
+#[test]
+fn should_not_write_back_a_report_another_request_completed_or_reduced_meanwhile() {
+    let fixture = Fixture::new();
+    fixture.create(&report_body()).unwrap();
+    fixture.put("att_1", b"png").unwrap();
+    let seen_while_uploading = fixture.stored();
+    fixture.put("att_2", b"logs").unwrap();
+    let mut dismissed = fixture.stored();
+    dismissed.status = ReportStatus::Dismissed;
+    dismissed.contents = None;
+    dismissed.reduced_at = Some(at(NOW));
+    block_on(fixture.meta.replace_report(&dismissed)).unwrap();
+    // This upload read the report while it was uploading; by its write it was dismissed.
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_while_uploading.clone())]);
+    let answer = fixture.put("att_2", b"logs").unwrap();
+    assert_eq!(answer.status, ReportStatus::Dismissed);
+    assert_eq!(fixture.stored(), dismissed);
+    // And when it was deleted outright, the upload says so.
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_while_uploading), None]);
+    assert_eq!(fixture.put("att_2", b"logs").unwrap_err().status(), 404);
+}

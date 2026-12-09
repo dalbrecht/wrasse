@@ -458,7 +458,7 @@ fn should_not_bring_back_a_report_another_request_reduced_meanwhile() {
     patch(&fixture, r#"{"status":"dismissed"}"#).unwrap();
     fixture
         .meta
-        .serve_stale_report_once(seen_before_the_dismissal);
+        .script_report_reads(vec![Some(seen_before_the_dismissal)]);
     let error = patch(&fixture, r#"{"colony_id":"col_1"}"#).unwrap_err();
     assert_eq!((error.status(), error.code()), (409, "reduced"));
     let stored = fixture.stored();
@@ -474,7 +474,9 @@ fn should_refuse_a_patch_built_on_a_report_another_request_changed() {
     let seen_before_the_triage = fixture.stored();
     fixture.clock.set(at("2026-12-09T11:00:00Z"));
     patch(&fixture, r#"{"status":"triaged"}"#).unwrap();
-    fixture.meta.serve_stale_report_once(seen_before_the_triage);
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_before_the_triage)]);
     fixture.clock.set(at("2026-12-09T11:05:00Z"));
     let error = patch(&fixture, r#"{"triage_note":"stale"}"#).unwrap_err();
     assert_eq!((error.status(), error.code()), (409, "conflict"));
@@ -489,7 +491,9 @@ fn should_say_not_found_when_the_report_was_deleted_meanwhile() {
     let fixture = complete();
     let seen_before_the_delete = fixture.stored();
     block_on(fixture.meta.delete_report(REPORT_ID)).unwrap();
-    fixture.meta.serve_stale_report_once(seen_before_the_delete);
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_before_the_delete)]);
     let error = patch(&fixture, r#"{"status":"triaged"}"#).unwrap_err();
     assert_eq!(error.status(), 404);
 }
@@ -501,7 +505,9 @@ fn should_link_the_colony_before_the_report_becomes_a_tombstone() {
     let seen_before_the_note = fixture.stored();
     fixture.clock.set(at("2026-12-09T11:00:00Z"));
     patch(&fixture, r#"{"triage_note":"seen on iPad too"}"#).unwrap();
-    fixture.meta.serve_stale_report_once(seen_before_the_note);
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_before_the_note)]);
     let filing = format!(r#"{{"status":"filed","issue_url":"{ISSUE}"}}"#);
     let error = patch(&fixture, &filing).unwrap_err();
     assert_eq!(error.code(), "conflict");
@@ -521,4 +527,18 @@ fn should_link_the_colony_before_the_report_becomes_a_tombstone() {
     let report = patch(&fixture, &filing).unwrap();
     assert_eq!(report.status, ReportStatus::Filed);
     assert_eq!(fixture.stored(), report);
+}
+
+#[test]
+fn should_refuse_a_stale_patch_even_when_the_clock_has_not_moved() {
+    let fixture = complete();
+    let seen_before_the_triage = fixture.stored();
+    patch(&fixture, r#"{"status":"triaged"}"#).unwrap();
+    assert!(fixture.stored().updated_at > seen_before_the_triage.updated_at);
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_before_the_triage)]);
+    let error = patch(&fixture, r#"{"colony_id":"col_1"}"#).unwrap_err();
+    assert_eq!(error.code(), "conflict");
+    assert_eq!(fixture.stored().colony_id, None);
 }

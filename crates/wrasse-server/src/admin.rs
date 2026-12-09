@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::Server;
 use crate::auth::{bearer_token, hash_token};
 use crate::error::ServerError;
-use crate::model::{AttachmentRecord, ReportQuery, ReportRecord};
+use crate::model::{AttachmentRecord, ReportQuery, ReportRecord, next_updated_at};
 use crate::ports::{Blob, BlobStore, Clock, MetaStore};
 use crate::status::ReportStatus;
 
@@ -475,7 +475,7 @@ pub async fn patch_report(
         ));
     }
     let now = server.clock.now();
-    report.updated_at = now;
+    report.updated_at = next_updated_at(seen_updated_at, now);
     if let Some(next) = patch.status {
         report.status = next;
     }

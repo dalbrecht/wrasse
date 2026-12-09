@@ -42,8 +42,13 @@ This is the third of four PRs for Task 3.2.
   and its `updated_at` is the one the request read. A patch built on a stale read answers
   `409 reduced` when another request reduced the report meanwhile (so a stale write can never
   bring a tombstone's contents back), `409 conflict` (`ServerError::Conflict`, new) when it
-  was otherwise changed, or `404` when it is gone. `MemoryMetaStore::serve_stale_report_once`
-  simulates the race in tests.
+  was otherwise changed, or `404` when it is gone. `MemoryMetaStore::script_report_reads`
+  simulates the race in tests. Every write moves `updated_at` on by at least a millisecond
+  (`model::next_updated_at`), so the guard holds even when the clock has not moved.
+- **Uploads use the same guard (Codex review on PR #28).** `put_attachment`'s move to `new`
+  now goes through `replace_report_if_current` too, so an upload that read the report before
+  another request completed, reduced or deleted it answers with the current status (or `404`)
+  instead of writing its old snapshot back over a tombstone.
 - **Colony link first (Codex review on PR #28).** Filing links the colony before the report
   becomes a tombstone, so a store failure there can be retried rather than leaving the colony
   without the issue for good. The link goes through the new
@@ -60,8 +65,8 @@ This is the third of four PRs for Task 3.2.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 84 unit tests and 19 migration tests pass |
-| coverage | `make ci-rs` passes; `wrasse-server` 1808 of 1808 lines |
+| `cargo test -p wrasse-server` | 87 unit tests and 19 migration tests pass |
+| coverage | `make ci-rs` passes; `wrasse-server` 1832 of 1832 lines |
 | A blob delete that fails during a reduce | the report is already a tombstone; repeating the patch deletes the blobs and rows and answers `409 reduced` |
 
 ## Not verified

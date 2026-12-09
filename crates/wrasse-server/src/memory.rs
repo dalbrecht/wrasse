@@ -7,7 +7,7 @@
 #![allow(clippy::unused_async_trait_impl)]
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -69,7 +69,7 @@ pub struct MemoryMetaStore {
     state: RefCell<MetaState>,
     is_failing: Cell<bool>,
     hidden_report_reads: Cell<u32>,
-    stale_report_read: RefCell<Option<ReportRecord>>,
+    scripted_report_reads: RefCell<VecDeque<Option<ReportRecord>>>,
 }
 
 impl MemoryMetaStore {
@@ -90,11 +90,11 @@ impl MemoryMetaStore {
         self.hidden_report_reads.set(count);
     }
 
-    /// Makes the next call to `report` answer `stale` instead of the stored row, as if another
-    /// request changed (or deleted) the report just after this one read it: the way to test a
-    /// handler's lost-update guard.
-    pub fn serve_stale_report_once(&self, stale: ReportRecord) {
-        *self.stale_report_read.borrow_mut() = Some(stale);
+    /// Makes the next calls to `report` answer `answers`, one each, instead of the stored row,
+    /// as if other requests changed or deleted the report around this one's reads: the way to
+    /// test a handler's lost-update guard.
+    pub fn script_report_reads(&self, answers: Vec<Option<ReportRecord>>) {
+        *self.scripted_report_reads.borrow_mut() = answers.into();
     }
 
     fn check(&self) -> Result<(), StoreError> {
@@ -137,8 +137,8 @@ impl MetaStore for MemoryMetaStore {
             self.hidden_report_reads.set(hidden - 1);
             return Ok(None);
         }
-        if let Some(stale) = self.stale_report_read.borrow_mut().take() {
-            return Ok(Some(stale));
+        if let Some(answer) = self.scripted_report_reads.borrow_mut().pop_front() {
+            return Ok(answer);
         }
         Ok(self.state.borrow().reports.get(id).cloned())
     }
