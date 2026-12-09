@@ -28,6 +28,11 @@ ports from part 1.
   - A new report is stored as `uploading` with one attachment row and blob key per declared
     attachment, or as `new` when it has none, and answers `201` with an upload path for each
     attachment.
+- **Server-side redaction.** `ServerConfig` carries a compiled `wrasse_core` `Redactor`
+  (built-ins plus `[[redaction]]`; `Redactor::default()` is the built-ins alone). Every new
+  report is redacted before it is stored, and the stored payload is the redacted report
+  re-serialized, not the body as sent, so an old or faulty client cannot persist an address or
+  token (Codex review on PR #27). A report that redaction grows past the body limit gets `413`.
 - **`intake::put_attachment` (`PUT /v1/reports/{id}/attachments/{att_id}`).**
   - It refuses bytes over the limit (`413`), or a count unlike the declared size (`400`).
   - It answers `404` for another tester's report or an unknown attachment, and `410` once
@@ -48,8 +53,8 @@ ports from part 1.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 53 unit tests and 19 migration tests pass |
-| `make ci-rs` | passes; `wrasse-server` 1108 of 1108 lines covered (floor 100%) |
+| `cargo test -p wrasse-server` | 55 unit tests and 19 migration tests pass |
+| `make ci-rs` | passes; `wrasse-server` 1125 of 1125 lines covered (floor 100%) |
 | `make ci-deps DEP_AGE_BASE=origin/main` | 7 added versions, all at least 72 h old |
 
 ## Not verified

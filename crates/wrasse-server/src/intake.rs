@@ -184,9 +184,35 @@ async fn check_rate_limit(
     })
 }
 
+/// Redacts `report` in place and returns it as the JSON to store, so neither the extracted
+/// columns nor the stored payload keep anything the rules match, even when the device did not
+/// redact.
+///
+/// # Errors
+/// [`ServerError::PayloadTooLarge`] when redaction grew the report past the body limit (a
+/// replacement can be longer than what it replaces), since the store caps the payload there.
+fn redacted_payload(
+    report: &mut FeedbackReport,
+    config: &ServerConfig,
+) -> Result<String, ServerError> {
+    config.redactor.redact_report(report);
+    // A FeedbackReport is plain data with string keys, so serializing it cannot fail; the
+    // default only keeps this function free of a panic path.
+    let payload = serde_json::to_string(report).unwrap_or_default();
+    let limit = config.limits.max_report_body_bytes;
+    if payload.len() > limit {
+        return Err(ServerError::PayloadTooLarge {
+            what: "redacted report",
+            actual: u64::try_from(payload.len()).unwrap_or(u64::MAX),
+            limit: u64::try_from(limit).unwrap_or(u64::MAX),
+        });
+    }
+    Ok(payload)
+}
+
 fn new_records(
     report: &FeedbackReport,
-    body: &str,
+    payload: String,
     tester: &TesterRecord,
     now: Timestamp,
 ) -> (ReportRecord, Vec<AttachmentRecord>) {
@@ -219,7 +245,7 @@ fn new_records(
             device: report.platform.device.clone(),
             route: report.context.route.clone(),
             note: report.note.clone(),
-            payload: body.to_owned(),
+            payload,
             triage_note: None,
         }),
         colony_id: None,
@@ -301,14 +327,15 @@ pub async fn create_report(
     let body = std::str::from_utf8(body).map_err(|_| {
         ServerError::InvalidReport(ReportError::Malformed("the body is not UTF-8".to_owned()))
     })?;
-    let report = FeedbackReport::from_json(body)?;
+    let mut report = FeedbackReport::from_json(body)?;
     check_report_for_tester(&report, config, tester)?;
     if let Some(retry) = existing_report(meta, &report.id, tester).await? {
         return Ok(retry);
     }
     let now = server.clock.now();
     check_rate_limit(meta, config, tester, now).await?;
-    let (record, attachments) = new_records(&report, body, tester, now);
+    let payload = redacted_payload(&mut report, config)?;
+    let (record, attachments) = new_records(&report, payload, tester, now);
     match meta.insert_report(&record, &attachments).await? {
         Insert::Inserted => Ok(CreatedReport {
             is_new: true,

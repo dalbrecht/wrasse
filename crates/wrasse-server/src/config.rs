@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The parts of `wrasse.toml` the handlers read (spec: Configuration): limits and the apps the
-//! server accepts. Hosts load the file; the handlers take the parsed values.
+//! The parts of `wrasse.toml` the handlers read (spec: Configuration): limits, the apps the
+//! server accepts and the redaction rules. Hosts load the file; the handlers take the parsed
+//! values.
 
+use wrasse_core::redaction::Redactor;
 use wrasse_core::report::limits::REPORT_BYTES;
 
 /// Request limits (`[limits]`).
@@ -55,12 +57,16 @@ impl AppConfig {
 }
 
 /// What the handlers need from the server's configuration.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub struct ServerConfig {
     /// Request limits.
     pub limits: Limits,
     /// The apps reports may come from.
     pub apps: Vec<AppConfig>,
+    /// The built-in rules plus the `[[redaction]]` rules, compiled once at startup. The server
+    /// applies them to every report it stores, whatever the device already did (spec: Security
+    /// and privacy), because an old or faulty client may send a report unredacted.
+    pub redactor: Redactor,
 }
 
 impl ServerConfig {

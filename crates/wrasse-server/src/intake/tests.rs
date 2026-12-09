@@ -3,6 +3,7 @@
 
 use jiff::Timestamp;
 use serde_json::Value;
+use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::Os;
 
 use super::*;
@@ -38,6 +39,7 @@ impl Fixture {
             config: ServerConfig {
                 limits: Limits::default(),
                 apps: vec![AppConfig::with_default_kinds("awayteam")],
+                ..ServerConfig::default()
             },
             tester,
         }
@@ -128,7 +130,10 @@ fn should_create_an_uploading_report_with_an_upload_path_per_attachment() {
     let contents = stored.contents.unwrap();
     assert_eq!(contents.os, Os::Ios);
     assert_eq!(contents.route, "forecast/detail");
-    assert_eq!(contents.payload, report_body().to_string());
+    assert_eq!(
+        FeedbackReport::from_json(&contents.payload).unwrap(),
+        FeedbackReport::from_json(&report_body().to_string()).unwrap()
+    );
     let attachments = block_on(fixture.meta.attachments(REPORT_ID)).unwrap();
     assert_eq!(
         attachments[0].blob_key,
@@ -474,4 +479,44 @@ fn should_finish_a_report_whose_last_mark_landed_without_the_move_to_new() {
         (ReportStatus::New, at("2026-12-09T10:05:00Z"))
     );
     assert_eq!(fixture.blobs.keys(), Vec::<String>::new());
+}
+
+#[test]
+fn should_redact_what_the_device_sent_unredacted_before_storing_it() {
+    let mut fixture = Fixture::new();
+    fixture.config.redactor = Redactor::new(&[RedactionRule {
+        name: "order".to_owned(),
+        pattern: r"ORD-\d+".to_owned(),
+        replace: "[order]".to_owned(),
+    }])
+    .unwrap();
+    let mut body = report_with_id(REPORT_ID);
+    body["note"] = "ann@example.com saw it on ORD-42".into();
+    body["context"]["route"] = "orders/ORD-42".into();
+    body["context"]["state"]["contact"] = "ann@example.com".into();
+    fixture.create(&body).unwrap();
+    let contents = fixture.stored().contents.unwrap();
+    assert_eq!(
+        (contents.note.as_str(), contents.route.as_str()),
+        ("[email] saw it on [order]", "orders/[order]")
+    );
+    let stored: Value = serde_json::from_str(&contents.payload).unwrap();
+    assert_eq!(stored["note"], "[email] saw it on [order]");
+    assert_eq!(stored["context"]["state"]["contact"], "[email]");
+    assert!(!contents.payload.contains("ann@example.com"));
+    assert!(!contents.payload.contains("ORD-42"));
+}
+
+#[test]
+fn should_refuse_a_report_that_redaction_grows_past_the_body_limit() {
+    let mut fixture = Fixture::new();
+    let mut body = report_with_id(REPORT_ID);
+    // Each six-character address becomes the seven-character `[email]`.
+    body["note"] = "a@b.cc ".repeat(40).into();
+    let sent = body.to_string().len();
+    fixture.config.limits.max_report_body_bytes = sent;
+    let error = fixture.create(&body).unwrap_err();
+    assert_eq!((error.status(), error.code()), (413, "payload_too_large"));
+    assert!(error.to_string().contains("redacted report"));
+    assert_eq!(block_on(fixture.meta.report(REPORT_ID)).unwrap(), None);
 }
