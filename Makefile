@@ -74,6 +74,8 @@ coverage: ## Enforce line coverage: 95% workspace, 100% for wrasse-core and wras
 ci-js: ## pnpm workspace gate: wasm drift and clippy, install, lint, full build, audit, tests with coverage
 	$(MAKE) check-wasm
 	cargo clippy --locked -p wrasse-wasm --target wasm32-unknown-unknown -- -D warnings
+	cargo clippy --locked -p wrasse-worker --target wasm32-unknown-unknown -- -D warnings
+	cargo clippy --locked -p wrasse-worker --target wasm32-unknown-unknown --all-features -- -D warnings
 	pnpm install --frozen-lockfile
 	pnpm run lint
 	pnpm run build
