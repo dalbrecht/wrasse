@@ -17,6 +17,9 @@ report status machine and prune-on-reduce run over ports that each host implemen
 - `contract`: `check_meta_store` and `check_blob_store`, the behaviour every store must keep.
   Each host runs them against its own stores, starting empty; the in-memory stores pass them
   in this crate's tests.
+- `sql`: `SqlMetaStore`, the `MetaStore` for D1 and self-hosted SQLite, written once over the
+  `SqlDatabase` port (ADR 0011). Its tests run the contract against a real SQLite with
+  `migrations/` applied.
 - `memory`: in-memory stores and a fixed clock for tests, plus a `block_on` for their
   always-ready futures.
 - `config`: the limits and apps from `wrasse.toml` that the handlers read.
