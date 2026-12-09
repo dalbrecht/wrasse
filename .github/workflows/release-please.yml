@@ -25,9 +25,11 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
       # Why: a PR opened with GITHUB_TOKEN starts no workflows, so the release PR would never get
-      # the required `ci-gate` check. workflow_dispatch is the one event GITHUB_TOKEN may start.
+      # the required `ci-gate` and `dep-age-gate` checks. workflow_dispatch is the one event GITHUB_TOKEN may start.
       - if: ${{ steps.release.outputs.pr }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$RELEASE_BRANCH"
+        run: |
+          gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$RELEASE_BRANCH"
+          gh workflow run dep-age-gate.yml --repo "${{ github.repository }}" --ref "$RELEASE_BRANCH" -f base=main

@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Required check: no dependency version younger than 72 h, unless an audited override.
+# Adapted from the coding-standards reference implementation (dep-age-gate.yml, sec-01 §5).
+name: dep-age-gate
+# Read-only on purpose: a Dependabot or fork pull_request run never gets a
+# write token, and this job does not need one.
+on:
+  pull_request:
+    # The default types (opened, synchronize, reopened) would leave a green
+    # check attached to the commit after the label or the body block changed.
+    # Label and body edits re-run the gate so removing either turns it red.
+    # Comments are not pull_request events, so the LABEL is the trigger: the
+    # approver posts `Dep-age approved: <sha>` first, then applies the label
+    # (re-applies it after a push); removing the label revokes — the run goes
+    # red whatever comments exist.
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+  # release-please opens its PR with GITHUB_TOKEN, which starts no pull_request run, so its
+  # workflow dispatches this one on the release branch (the check lands on that head commit).
+  # A dispatched run has no PR, so no override can apply: any young version fails it.
+  # The merge queue tests a separate merge-group commit, so a required check must run there too.
+  # A merge-group run has no PR either, so it cannot honor an override: a PR that needed one is
+  # merged directly, not through the queue.
+  merge_group:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch the lockfiles are compared against
+        required: true
+        default: main
+# ci-hygiene: paths-exempt this is a REQUIRED check, so it must create a check
+# run on every PR — a `paths:` filter would leave non-manifest PRs waiting on a
+# status that never arrives (arch-08 §3.1: paths-filter + always-run gate, or
+# exempt). The checker itself returns in seconds when the lockfile diff is
+# empty, so running on every PR costs nothing.
+#
+# One run per PR; a label or body edit cancels the run it supersedes instead of
+# stacking registry lookups (arch-08 §3.1).
+concurrency:
+  group: dep-age-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  dep-age:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10   # registry lookups hang on a bad network; never the 6 h default
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The checker diffs lockfiles against the PR base; the default
+          # single-commit checkout has no base to diff against.
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Dependency age gate (72 h)
+        id: age
+        # Contract: see the header of scripts/dep-age-check.mjs. The BASE branch's copy runs:
+        # a gate must never execute code supplied by the change it gates.
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref || inputs.base }}
+        run: |
+          # The report lives OUTSIDE the checkout ($RUNNER_TEMP) and any file of
+          # that name inside the checkout is removed first, so a PR cannot
+          # commit an offenders list of its own choosing for the override step
+          # to read when the checker fails before writing one.
+          rm -f age-offenders.txt age-offenders.txt.done "$RUNNER_TEMP/age-offenders.txt" "$RUNNER_TEMP/age-offenders.txt.done"
+          BASE_REF="${BASE_REF#refs/heads/}"   # merge_group gives refs/heads/<branch>
+          checker="$RUNNER_TEMP/dep-age-check.mjs"
+          if ! git show "origin/$BASE_REF:scripts/dep-age-check.mjs" > "$checker" 2>/dev/null; then
+            # Bootstrap only: the PR that introduces the checker has no base copy to run. Once
+            # it merges, every later PR runs the base branch's copy and this branch is dead.
+            echo "::warning::no scripts/dep-age-check.mjs on $BASE_REF yet; running this PR's copy (bootstrap)"
+            cp scripts/dep-age-check.mjs "$checker"
+          fi
+          node "$checker" --max-age-hours 72 --offenders "$RUNNER_TEMP/age-offenders.txt" --base "origin/$BASE_REF"
+        continue-on-error: true
+      - name: Refuse a stale dep-age-override label
+        # The merge-time job opens the follow-up whenever the label is present,
+        # so a label left on a PR whose age check now passes (the version aged
+        # past 72 h, or the upgrade was dropped) would record a bypass that
+        # never happened. Red until the label is removed; `unlabeled` re-runs.
+        if: steps.age.outcome == 'success' && contains(github.event.pull_request.labels.*.name, 'dep-age-override')
+        run: |
+          echo "the age gate passes; remove the dep-age-override label — no override is needed and none will be recorded"
+          exit 1
+      - name: Honor dep-age-override (label + head-bound approval comment + body block, all required)
+        if: steps.age.outcome == 'failure'
+        env:
+          # The label array as JSON — never a joined string, since a label
+          # name may itself contain the delimiter (`dep-age-override,anything`).
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          BODY: ${{ github.event.pull_request.body }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          APPROVERS: ${{ vars.DEP_AGE_APPROVERS }}  # repository variable: comma-separated handles
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APPROVERS=$(printf '%s' "$APPROVERS" | tr -d '[:space:]')   # `alice, bob` → `alice,bob`
+          # The label must be on the PR now (the follow-up job keys on it too),
+          # tested as an exact array element …
+          printf '%s' "$LABELS_JSON" | jq -e 'index("dep-age-override") != null' >/dev/null \
+            || { echo "age gate failed; no dep-age-override label"; exit 1; }
+          # … and the approval is a PR comment `Dep-age approved: <head sha>`
+          # by a listed approver who is not the author. A comment cannot be
+          # authored by someone else and the SHA binds it to this exact head:
+          # a push after approval needs a fresh comment, and no timestamp —
+          # which a commit's author controls — is involved.
+          actor=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --slurp \
+            | jq -r --arg sha "$HEAD_SHA" --arg list ",$APPROVERS," --arg author "$AUTHOR" \
+                '[.[][] | select((.body | test("^Dep-age approved: " + $sha + "([[:space:]]|$)"))
+                                 and (.user.login as $u | ($list | index("," + $u + ",")) != null)
+                                 and .user.login != $author)] | last | .user.login // empty') \
+            || { echo "could not read PR comments"; exit 1; }
+          [ -n "$actor" ] || { echo "no 'Dep-age approved: $HEAD_SHA' comment by a listed approver other than the author — approval is bound to the head; a push needs a fresh one"; exit 1; }
+          # The body must cover EVERY offender the checker named — one
+          # `Dep-age override: <package>@<version> <advisory text>` line each,
+          # matched literally (so `@scope/pkg@1.2.3` works) and followed by a
+          # justification. A grouped bump with three young versions needs
+          # three lines; a body naming some other package proves nothing.
+          # The report the TRUSTED checker wrote, outside the checkout, AND its
+          # completion marker: a report without `.done` means the scan stopped
+          # early (a registry lookup failed after some offenders were written),
+          # so an approval covering the partial list would bypass versions that
+          # were never checked. At least one well-formed line is also required.
+          offenders="$RUNNER_TEMP/age-offenders.txt"
+          [ -f "$offenders.done" ] \
+            || { echo "the age checker did not complete its scan (no completion marker); an incomplete scan is not a rejection — fix the checker run, do not override"; exit 1; }
+          grep -Eq '^[^[:space:]]+@[^[:space:]]+$' "$offenders" 2>/dev/null \
+            || { echo "the age checker failed without naming offenders; cannot honor an override"; exit 1; }
+          rc=0
+          while IFS= read -r offender; do
+            [ -n "$offender" ] || continue
+            lit=$(printf '%s' "$offender" | sed 's/[][\.*^$+?(){}|\\/]/\\&/g')
+            # After the offender: whitespace, an optional dash/colon separator, then advisory text
+            # that is itself not a separator — `foo@1.2.3 —` alone does not pass.
+            printf '%s\n' "$BODY" | grep -Eq "^Dep-age override:[[:space:]]*${lit}[[:space:]]+([-—–:]+[[:space:]]+)?[^[:space:]—–:-]" \
+              || { echo "no 'Dep-age override: $offender — <advisory>' line with advisory text for an offender the checker named"; rc=1; }
+          done < "$offenders"
+          [ "$rc" -eq 0 ] || exit 1
+          approver=$(printf '%s\n' "$BODY" | sed -n 's/^Approved-by: @\([A-Za-z0-9-]*\).*/\1/p' | head -1)
+          [ "$approver" = "$actor" ] || { echo "Approved-by: @$approver does not match the approval comment's author @$actor"; exit 1; }
+          echo "override honored for $(tr '\n' ' ' < "$offenders")(approved by @$actor); the follow-up issue opens at merge"

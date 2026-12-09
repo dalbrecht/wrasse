@@ -23,10 +23,11 @@ All run locally in a Linux container, Rust 1.99.0, Node 22.23.5, pnpm 9.15.9, Go
 | Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; 4 tests passed (2 unit, 2 binary); `cargo deny` advisories, bans, licenses and sources ok; `cargo audit` no vulnerabilities |
 | Web packages | `make ci-js` | eslint (0 warnings) and prettier clean; `tsc -b` built; `pnpm audit --audit-level=high` passed (2 moderate advisories in dev tooling); 1 vitest test passed |
 | UIJig | `make ci-ui` | reef-ui `254d15f` fetched; Airframe, Starboard and Gantry fmt, generate and lint: 0 errors; `gantry sweep --gate airframe`: 0 findings over 923 items |
-| Repository | `make test-repo` | 3 passed (every tracked file routed; every lane has a make target, a CI job and a place in `make ci`) |
+| Repository | `make test-repo` | 9 passed (3 routing, 6 dependency-age checker) (every tracked file routed; every lane has a make target, a CI job and a place in `make ci`) |
+| Dependency age | `make ci-deps` | 183 added versions (npm and crates.io) all at least 72 h old; checker unit tests: 6 passed |
 | Standards | `make lint-standards`, `make spdx` | 20 pass, 1 warn (no `Package.swift` yet), 0 fail; SPDX headers present |
 
-**Total:** 8 tests run, 8 passed, 0 failed, 0 skipped.
+**Total:** 14 tests run, 14 passed, 0 failed, 0 skipped.
 
 ## Coverage per module
 
@@ -45,6 +46,12 @@ All run locally in a Linux container, Rust 1.99.0, Node 22.23.5, pnpm 9.15.9, Go
   (<plan task>)`, so a skipped lane is visible in the log.
 
 ## What was NOT verified
+
+- **The dep-age override path** (label, approval comment, body block), the merge-time follow-up
+  workflow and the nightly audit were adapted from the coding-standards reference and have not
+  run. `DEP_AGE_APPROVERS` is not set yet, so no override can be honored until it is.
+- **Swift and Gradle lockfiles** are not age-checked yet; the checker reads `pnpm-lock.yaml` and
+  `Cargo.lock`. Pinned GitHub Actions SHAs are not age-checked.
 
 - **The GitHub Actions workflows** (`ci.yml`, `release-please.yml`, `trufflehog.yml`) have not run
   on GitHub. The PR's own checks are the first run. The `macos-15` and `windows-latest` jobs only

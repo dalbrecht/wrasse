@@ -18,12 +18,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ["eslint.config.js", "tests/**/*.mjs"],
+    files: ["eslint.config.js", "tests/**/*.mjs", "scripts/**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,
   },
   {
     // Repository tests read committed files by paths built from the repo root, never user input.
-    files: ["tests/**/*.mjs"],
+    files: ["tests/**/*.mjs", "scripts/**/*.mjs"],
     languageOptions: { globals: { ...globals.node } },
     rules: { "security/detect-non-literal-fs-filename": "off", "security/detect-non-literal-regexp": "off" },
   },
