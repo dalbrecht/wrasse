@@ -4,7 +4,7 @@
     "composite": true,
     "noEmit": true,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo.test",
-    "types": []
+    "types": ["node"]
   },
   "references": [{ "path": "./tsconfig.lib.json" }],
   "include": ["tests", "vitest.config.ts"]
