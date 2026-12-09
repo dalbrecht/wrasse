@@ -159,7 +159,7 @@ queue directory, redaction rules and enabled kinds. Nothing about a deployment i
 arrow, blur), kind picker (Bug shows severity), note with system dictation, an "Include logs"
 toggle (on by default), and Send, which closes at once while the core uploads in the
 background. The first time it opens it states what will be sent. Apps can theme the form
-through Wrasse's design tokens or replace it entirely and drive the core API from their own UI.
+at runtime (accent, corner radius, font; ADR 0006) or replace it entirely and drive the core API from their own UI.
 
 **When it is active:** compiled into dev, TestFlight, Play internal, direct-download and
 preview builds. In production builds it is off unless a tester token is present.

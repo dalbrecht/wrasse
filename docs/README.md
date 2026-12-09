@@ -8,4 +8,8 @@
 | [ADR 0002: One Rust server, Workers first](adr/0002-one-rust-server-behind-ports.md) | ADR | live |
 | [ADR 0003: Prune reports once reduced](adr/0003-prune-reports-once-reduced.md) | ADR | live |
 | [ADR 0004: Sinks run on the triage side](adr/0004-sinks-run-on-the-triage-side.md) | ADR | live |
-| [ADR 0005: UIJig for the default form](adr/0005-uijig-for-the-default-form.md) | ADR | live |
+| [ADR 0005: UIJig for the default form](adr/0005-uijig-for-the-default-form.md) | ADR | live (amended by 0006) |
+| [ADR 0006: Extend reef-ui and theme at runtime](adr/0006-extend-reef-ui-and-theme-at-runtime.md) | ADR | live |
+| [Phase 0 verification](verification/2026-12-09-phase-0-foundation.md) | Verification | historical |
+| [Design system](../design-system/README.md) | Guide | live |
+| [Flows](flows/README.md) | Guide | live |

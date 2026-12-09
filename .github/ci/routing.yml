@@ -1,0 +1,89 @@
+# .github/ci/routing.yml — changed paths → CI lanes (arch-08 §3).
+#
+# The one answer to "which checks does this change need?". The `changes` job in
+# .github/workflows/ci.yml feeds this file to dorny/paths-filter, and agents read it before
+# pushing: lane `<name>` is `make ci-<name>` locally. Anything under `shared` runs every lane,
+# and so does a push to main, the merge queue and the nightly run. tests/ci-routing.test.mjs
+# fails when a tracked file is routed to no lane or a lane has no make target or CI job.
+
+shared: # every lane — changes how every lane runs
+  - "Makefile"
+  - ".github/ci/routing.yml"
+  - ".github/workflows/ci.yml"
+  - "rust-toolchain.toml"
+
+rs: # make ci-rs — fmt, clippy, tests, coverage, deny, audit for the Cargo workspace
+  - "crates/**"
+  - "migrations/**"
+  - "Cargo.toml"
+  - "Cargo.lock"
+  - "deny.toml"
+  - "clippy.toml"
+  - "rustfmt.toml"
+  - "scripts/coverage.sh"
+
+js: # make ci-js — lint, build, audit and tests for the pnpm workspace
+  - "packages/**"
+  - "package.json"
+  - "pnpm-lock.yaml"
+  - "pnpm-workspace.yaml"
+  - ".npmrc"
+  - "eslint.config.js"
+  - "tsconfig.base.json"
+  - ".prettierrc.json"
+  - ".prettierignore"
+
+ui: # make ci-ui — Airframe tokens over reef-ui, Starboard screens, Gantry rulings
+  - "design-system/**"
+  - "docs/flows/**"
+  - "docs/design/**"
+  - "airframe.yaml"
+  - "airframe.lock.json"
+  - "starboard.yaml"
+  - "gantry.yaml"
+  - "scripts/uijig.sh"
+  - "packages/web/src/**"
+
+apple: # make ci-apple — Swift package tests and UniFFI Swift drift (macOS runner)
+  - "platforms/apple/**"
+  - "examples/ios/**"
+  - "examples/macos/**"
+  - "crates/wrasse-core/**"
+  - "crates/wrasse-ffi/**"
+  - ".swift-format"
+
+android: # make ci-android — Kotlin library tests and UniFFI Kotlin drift
+  - "platforms/android/**"
+  - "examples/android/**"
+  - "crates/wrasse-core/**"
+  - "crates/wrasse-ffi/**"
+
+windows: # make ci-windows — WinUI package tests and binding drift (Windows runner)
+  - "platforms/windows/**"
+  - "examples/windows/**"
+  - "crates/wrasse-core/**"
+  - "crates/wrasse-ffi/**"
+
+golden: # make ci-golden — golden vectors replayed through every binding
+  - "conformance/**"
+  - "crates/wrasse-core/**"
+  - "crates/wrasse-ffi/**"
+  - "crates/wrasse-wasm/**"
+  - "packages/web/**"
+
+standards: # make ci-standards — standards lint, SPDX headers, repository tests, docs
+  - "docs/**"
+  - "**/*.md"
+  - ".standards"
+  - ".standards.yml"
+  - ".standards-checksums"
+  - ".gitmodules"
+  - ".gitignore"
+  - ".trufflehog-ignore"
+  - ".claude/**"
+  - ".github/**"
+  - "scripts/**"
+  - "tests/**"
+  - "LICENSE-*"
+  - "release-please-config.json"
+  - ".release-please-manifest.json"

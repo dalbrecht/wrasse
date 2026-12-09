@@ -1,2 +1,24 @@
-# Clippy configuration
-# See: https://doc.rust-lang.org/clippy/configuration.html
+# Clippy configuration — https://doc.rust-lang.org/clippy/configuration.html
+# Tests may unwrap and expect; library code may not (CLAUDE.md, Rust standards).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+
+# Denied only in the FFI and wasm facades (`#![deny(clippy::disallowed_methods)]` in
+# crates/wrasse-ffi/src/ffi.rs and crates/wrasse-wasm/src/wasm.rs): a panic there aborts the host.
+disallowed-methods = [
+  { path = "core::option::Option::unwrap", reason = "facades return typed errors; map the None" },
+  { path = "core::option::Option::expect", reason = "facades return typed errors; map the None" },
+  { path = "core::result::Result::unwrap", reason = "facades return typed errors; map the Err" },
+  { path = "core::result::Result::expect", reason = "facades return typed errors; map the Err" },
+  { path = "core::result::Result::unwrap_err", reason = "facades return typed errors" },
+  { path = "core::result::Result::expect_err", reason = "facades return typed errors" },
+]
+disallowed-macros = [
+  { path = "core::panic", reason = "facades never panic" },
+  { path = "std::panic", reason = "facades never panic" },
+  { path = "core::unreachable", reason = "facades never panic; return a typed error" },
+  { path = "core::todo", reason = "facades never panic" },
+  { path = "core::unimplemented", reason = "facades never panic" },
+]

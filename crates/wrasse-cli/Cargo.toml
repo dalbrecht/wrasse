@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "wrasse-cli"
+description = "The wrasse triage command line: pull, group, file and dismiss tester reports."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+
+[[bin]]
+name = "wrasse"
+path = "src/main.rs"
+
+[lints]
+workspace = true

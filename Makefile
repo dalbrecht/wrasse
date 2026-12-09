@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+.PHONY: help sync-standards diff-standards worktree-gc
+
+help: ## Show this help message
+	@echo "Available targets:"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+sync-standards: ## Sync project standards to latest version (run from project root)
+	@if [ -d ".standards" ]; then \
+		./.standards/scripts/sync-standards.sh; \
+	else \
+		echo "❌ .standards directory not found. Run install script first."; \
+		exit 1; \
+	fi
+
+diff-standards: ## Show what sync-standards would change (add --exit-code to gate CI)
+	@if [ -d ".standards" ]; then \
+		./.standards/scripts/diff-standards.sh; \
+	else \
+		echo "❌ .standards directory not found. Run install script first."; \
+		exit 1; \
+	fi
+
+worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (ARGS="--dry-run" to preview)
+	@if [ -d ".standards" ]; then \
+		./.standards/scripts/worktree-gc.sh $(ARGS); \
+	else \
+		echo "❌ .standards directory not found. Run install script first."; \
+		exit 1; \
+	fi
+
+# ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
+.PHONY: ci ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
+	coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
+
+ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ## Everything CI runs
+
+# Installs a cargo subcommand on demand so `make ci` is identical locally and in CI.
+define ensure_cargo_tool
+	@cargo $(1) --version >/dev/null 2>&1 || cargo install --locked $(2)
+endef
+
+# A platform lane checks its package once the package exists. Until its phase lands there is
+# nothing to build, and the lane prints that it skipped rather than passing silently.
+# Usage: $(call run_when_exists,<path>,<lane>,<plan task>,<commands joined with &&>)
+define run_when_exists
+	@if [ -e "$(1)" ]; then set -x; $(4); else echo "$(2): skipped, $(1) does not exist yet ($(3))"; fi
+endef
+
+# Incremental caches are most of the target dir size and CI never reuses them.
+ci-rs: export CARGO_INCREMENTAL = 0
+ci-rs: ## Rust gate: fmt, clippy, tests, coverage, deny, audit
+	$(call ensure_cargo_tool,deny,cargo-deny)
+	$(call ensure_cargo_tool,llvm-cov,cargo-llvm-cov)
+	$(call ensure_cargo_tool,audit,cargo-audit)
+	cargo fmt --all -- --check
+	cargo clippy --workspace --all-targets --all-features -- -D warnings
+	cargo test --workspace
+	$(MAKE) coverage
+	cargo deny check
+	cargo audit
+
+coverage: ## Enforce line coverage: 95% workspace, 100% for wrasse-core and wrasse-server
+	./scripts/coverage.sh
+
+ci-js: ## pnpm workspace gate: install, lint, full build, audit, tests with coverage
+	pnpm install --frozen-lockfile
+	pnpm run lint
+	pnpm run build
+	pnpm audit --audit-level=high
+	pnpm run test
+
+ci-ui: ## UIJig: reef-ui base, Airframe tokens, Starboard screens, Gantry rulings
+	bash scripts/uijig.sh check
+
+ui-generate: ## Format UIJig sources and regenerate the checked-in outputs
+	bash scripts/uijig.sh generate
+
+ui-tools: ## Install the pinned UIJig CLIs (requires Go 1.27+)
+	bash scripts/uijig.sh install
+
+ci-apple: ## Swift package: swift-format, warnings-as-errors build, tests, UniFFI drift (macOS)
+	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple)
+
+ci-android: ## Kotlin library: ktlint, detekt, tests, UniFFI drift
+	$(call run_when_exists,platforms/android/build.gradle.kts,ci-android,Phase 2 Task 2.2,cd platforms/android && ./gradlew --no-daemon ktlintCheck detekt test)
+
+ci-windows: ## WinUI package tests and binding drift (Windows runner)
+	$(call run_when_exists,platforms/windows,ci-windows,Phase 10 Task 10.1,dotnet test platforms/windows)
+
+ci-golden: ## Replay conformance/ golden vectors through every binding
+	$(call run_when_exists,conformance,ci-golden,Phase 1 Task 1.1,cargo test --workspace --test golden)
+
+golden: ci-golden ## Alias for ci-golden
+
+ci-standards: lint-standards spdx test-repo ## Standards lint, SPDX headers, repository tests
+
+lint-standards: ## Standards compliance lint
+	@if [ -x ./.standards/scripts/lint-standards.sh ]; then \
+		./.standards/scripts/lint-standards.sh; \
+	else \
+		echo "lint-standards: .standards/scripts/lint-standards.sh not found (run git submodule update --init)"; \
+		exit 1; \
+	fi
+
+spdx: ## Check SPDX license headers
+	./scripts/check_spdx.sh
+
+test-repo: ## Repository tests: CI routing covers every file and lane
+	node --test "tests/*.test.mjs"
+
+fmt: ## Format everything
+	cargo fmt --all
+	pnpm run format
+
+lint: ## Lint everything
+	cargo clippy --workspace --all-targets --all-features -- -D warnings
+	pnpm run lint
+
+test: ## Run unit tests
+	cargo test --workspace
+	pnpm run test

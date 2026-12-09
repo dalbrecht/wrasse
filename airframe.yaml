@@ -1,0 +1,23 @@
+version: 1
+content: design-system
+extends:
+  name: reef-ui
+  repo: https://github.com/dalbrecht/reef-ui.git
+  commit: 254d15fe1063b9d3013291b517bafa668bcd317d
+modes:
+  appearance:
+    values: [light, dark]
+    base: light
+    binding: runtime
+    web:
+      light: ":root[data-appearance='light']"
+      dark:
+        - "@media (prefers-color-scheme: dark) :root:not([data-appearance='light'])"
+        - ":root[data-appearance='dark']"
+platforms:
+  web:
+    emit: [css]
+    out:
+      css: packages/web/src/generated/tokens.css
+    consumers:
+      - packages/web/src/**/*.ts

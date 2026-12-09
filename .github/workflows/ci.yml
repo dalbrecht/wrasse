@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# PR lanes are chosen by .github/ci/routing.yml; pushes to main, the merge queue and the nightly
+# run take every lane. `ci-gate` is the one required check. Every lane runs the same make target
+# a developer runs (`make ci-<lane>`), so `make ci` mirrors CI.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  schedule:
+    - cron: "17 7 * * *" # nightly, every lane
+  # Started by release-please for its release PR (a PR opened with GITHUB_TOKEN starts no workflows).
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CI_BUDGET_MINUTES: "25"
+jobs:
+  changes:
+    name: Route changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rs: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.rs == 'true' }}
+      js: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.js == 'true' }}
+      ui: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.ui == 'true' }}
+      apple: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.apple == 'true' }}
+      android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.android == 'true' }}
+      windows: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.windows == 'true' }}
+      golden: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.golden == 'true' }}
+      standards: ${{ github.event_name != 'pull_request' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.standards == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/ci/routing.yml
+          sparse-checkout-cone-mode: false
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        with:
+          filters: .github/ci/routing.yml
+
+  rs:
+    name: Rust
+    needs: changes
+    if: needs.changes.outputs.rs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the exact toolchain pinned in rust-toolchain.toml.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+      - run: make ci-rs
+
+  js:
+    name: Web packages
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: make ci-js
+
+  ui:
+    name: UIJig
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gantry lint compares rulings against the base ref
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - run: make ci-ui
+        env:
+          UIJIG_BASE_REF: origin/${{ github.base_ref || 'main' }}
+
+  apple:
+    name: Apple
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-apple
+
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-android
+
+  windows:
+    name: Windows
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-windows
+
+  golden:
+    name: Golden vectors
+    needs: changes
+    if: needs.changes.outputs.golden == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: make ci-golden
+
+  standards:
+    name: Standards
+    needs: changes
+    if: needs.changes.outputs.standards == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0 # the Conventional Commits check reads the PR's commits
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          # setup-node v5 caches the `packageManager` (pnpm) by default; this lane runs plain node.
+          package-manager-cache: false
+      - run: make ci-standards
+
+  # The ONLY required status check: passes when every lane passed or was skipped by routing.
+  ci-gate:
+    name: CI Gate
+    needs: [changes, rs, js, ui, apple, android, windows, golden, standards]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Fail if any lane failed or was cancelled
+        env:
+          LANE_RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "Lane results: $LANE_RESULTS"
+          case " $LANE_RESULTS " in
+            *" failure "*|*" cancelled "*) echo "::error::A CI lane failed: $LANE_RESULTS"; exit 1 ;;
+          esac
+      - name: Report CI minutes against the per-PR budget
+        # Telemetry only: an Actions API hiccup must never fail the gate.
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! jobs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
+            | jq '[ .jobs[] | select(.started_at != null and .completed_at != null) ]'); then
+            echo "::warning::Could not read job timings from the Actions API; skipping the CI-minutes report."
+            exit 0
+          fi
+          total_s=$(printf '%s' "$jobs" | jq '[ .[] | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) ] | add // 0')
+          total_m=$(( (total_s + 59) / 60 ))
+          echo "## CI minutes: ${total_m} (soft budget ${CI_BUDGET_MINUTES})" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$total_m" -gt "$CI_BUDGET_MINUTES" ]; then
+            echo "::warning::This run used ${total_m} CI minutes, over the ${CI_BUDGET_MINUTES}-minute budget (arch-08 §3)."
+          fi

@@ -1,0 +1,36 @@
+version: 1
+content: docs/design
+# Test globs are added per platform as each shell lands (Phases 4, 7-10).
+platforms:
+  ios:
+    label: iOS and iPadOS
+  android:
+    label: Android
+  mac:
+    label: Mac
+  windows:
+    label: Windows
+  web:
+    label: Web
+appearances: [light, dark]
+rulings:
+  owners: [os, system, split]
+  required: [noun, owner, cells, assertion]
+gates:
+  airframe:
+    run: bash scripts/uijig.sh airframe lint --format gate
+    # Checks as the pinned Airframe reports them for an app that extends reef-ui with no
+    # components or consumers of its own yet; the component and consumer checks join as they appear.
+    checks:
+      - accent-flip
+      - contrast-below
+      - dimension-below
+      - emitted-stale
+      - exemption-without-reason
+      - hue-reserved
+      - literal-in-semantic
+      - not-formatted
+      - prefix-multiple-hues
+      - reference-undeclared
+      - tier-violation
+      - token-unclassified
