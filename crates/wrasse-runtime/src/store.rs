@@ -51,8 +51,11 @@ impl FileQueueStore {
     /// ```
     pub fn open(root: impl Into<PathBuf>) -> Result<Self, StoreError> {
         let store = Self { root: root.into() };
-        create_directory(&store.root.join(ENTRIES))?;
-        create_directory(&store.root.join(BLOBS))?;
+        for directory in [ENTRIES, BLOBS] {
+            let path = store.root.join(directory);
+            create_directory(&path)?;
+            sync_directory(&path);
+        }
         store.sweep()?;
         Ok(store)
     }
@@ -125,6 +128,9 @@ impl QueueStore for FileQueueStore {
         if !attachments.is_empty() {
             let directory = self.blob_directory(report_id);
             create_directory(&directory)?;
+            // The new directory's name lives in `blobs`: flush that too, or a power cut could
+            // keep the entry written below and lose the directory holding its bytes.
+            sync_directory(&directory);
             for (attachment_id, bytes) in attachments {
                 write_atomically(&directory.join(safe_name(attachment_id)?), bytes)?;
             }
@@ -197,7 +203,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Makes a rename durable on Unix by flushing the directory that holds it. Windows has no
+/// Makes a new or renamed name durable on Unix by flushing the directory that holds it. Windows has no
 /// directory handle to flush, and its rename is already journaled by NTFS.
 fn sync_directory(path: &Path) {
     #[cfg(unix)]
