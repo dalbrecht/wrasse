@@ -1,0 +1,98 @@
+{
+  "description": "A server cooldown outlives the flush that hit it: later flushes, and reports queued after it, wait until it ends.",
+  "steps": [
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": {
+            "error": {
+              "kind": "rate_limited",
+              "retry_after_seconds": 120
+            }
+          }
+        }
+      ],
+      "expect": {
+        "sent": [],
+        "dropped": [],
+        "remaining": 2,
+        "retry_at": "2026-12-09T10:02:00Z"
+      }
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:01Z",
+      "calls": [],
+      "expect": {
+        "sent": [],
+        "dropped": [],
+        "remaining": 2,
+        "retry_at": "2026-12-09T10:02:00Z"
+      }
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W03",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:01:00Z",
+      "calls": [],
+      "expect": {
+        "sent": [],
+        "dropped": [],
+        "remaining": 3,
+        "retry_at": "2026-12-09T10:02:00Z"
+      }
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:02:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": "ok"
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "result": "ok"
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W03",
+          "result": "ok"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "01JF3K8Z9Q4V7M2N5P6R8T0W03"
+        ],
+        "dropped": [],
+        "remaining": 0,
+        "retry_at": null
+      }
+    }
+  ]
+}

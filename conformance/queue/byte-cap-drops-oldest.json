@@ -1,0 +1,123 @@
+{
+  "description": "Reports with 40 MB attachments: the third pushes the queue over 100 MB and evicts the first; one over 100 MB on its own is dropped without evicting anything.",
+  "steps": [
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "report": "minimal",
+      "attachments": [
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 41943040
+        }
+      ],
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+      "report": "minimal",
+      "attachments": [
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 41943040
+        }
+      ],
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W03",
+      "report": "minimal",
+      "attachments": [
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 41943040
+        }
+      ],
+      "expect_dropped": [
+        "01JF3K8Z9Q4V7M2N5P6R8T0W01"
+      ]
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W04",
+      "report": "minimal",
+      "attachments": [
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        },
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        },
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        },
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        },
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        },
+        {
+          "type": "file",
+          "mime": "application/zip",
+          "bytes": 20971520
+        }
+      ],
+      "expect_dropped": [
+        "01JF3K8Z9Q4V7M2N5P6R8T0W04"
+      ]
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "result": "ok"
+        },
+        {
+          "call": "upload_attachment",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "attachment": "att_1",
+          "result": "stored"
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W03",
+          "result": "ok"
+        },
+        {
+          "call": "upload_attachment",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W03",
+          "attachment": "att_1",
+          "result": "stored"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "01JF3K8Z9Q4V7M2N5P6R8T0W03"
+        ],
+        "dropped": [],
+        "remaining": 0,
+        "retry_at": null
+      }
+    }
+  ]
+}

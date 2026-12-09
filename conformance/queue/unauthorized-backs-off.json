@@ -1,0 +1,87 @@
+{
+  "description": "A refused token keeps the report and backs off 30 s, then 60 s, without halting other reports.",
+  "steps": [
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": {
+            "error": {
+              "kind": "unauthorized",
+              "message": "token revoked"
+            }
+          }
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "result": "ok"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W02"
+        ],
+        "dropped": [],
+        "remaining": 1,
+        "retry_at": "2026-12-09T10:00:30Z"
+      }
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:30Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": {
+            "error": {
+              "kind": "unauthorized",
+              "message": "token revoked"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "sent": [],
+        "dropped": [],
+        "remaining": 1,
+        "retry_at": "2026-12-09T10:01:30Z"
+      }
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:01:30Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": "ok"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W01"
+        ],
+        "dropped": [],
+        "remaining": 0,
+        "retry_at": null
+      }
+    }
+  ]
+}

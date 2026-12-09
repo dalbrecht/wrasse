@@ -140,7 +140,7 @@ shells; 11 hardening and the open-source release.
 - [x] **Task 1.4:** Drafts: `begin_report(now, id)` freezes buffers and state;
   `attach`, `submit(form)`, `discard`; kinds validated against config — `draft.rs` — test:
   `should_freeze_breadcrumbs_at_trigger_time`.
-- [ ] **Task 1.5:** Queue policy as a state machine (enqueue, cap at 50 / 100 MB dropping
+- [x] **Task 1.5:** Queue policy as a state machine (enqueue, cap at 50 / 100 MB dropping
   oldest, backoff schedule, `Retry-After`, two-step upload states, idempotent completion) over
   a `QueueStore` port and a `Transport` port, with in-memory fakes — `queue.rs` — test:
   `should_resume_after_attachment_upload_fails`, golden `conformance/queue/*.json` traces.
