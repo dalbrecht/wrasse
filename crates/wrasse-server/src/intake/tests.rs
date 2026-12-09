@@ -462,3 +462,26 @@ fn should_not_write_back_a_report_another_request_completed_or_reduced_meanwhile
         .script_report_reads(vec![Some(seen_while_uploading), None]);
     assert_eq!(fixture.put("att_2", b"logs").unwrap_err().status(), 404);
 }
+
+#[test]
+fn should_remove_its_own_blob_when_the_report_was_pruned_during_the_upload() {
+    let fixture = Fixture::new();
+    fixture.create(&report_body()).unwrap();
+    let uploading = fixture.stored();
+    let mut tombstone = uploading.clone();
+    tombstone.status = ReportStatus::Dismissed;
+    tombstone.contents = None;
+    tombstone.reduced_at = Some(at(NOW));
+    // Read as uploading, then, once its blob is written, as claimed by a reduce or an expiry.
+    fixture
+        .meta
+        .script_report_reads(vec![Some(uploading.clone()), Some(tombstone)]);
+    let error = fixture.put("att_1", b"png").unwrap_err();
+    assert_eq!((error.status(), error.code()), (410, "gone"));
+    assert_eq!(fixture.blobs.keys(), Vec::<String>::new());
+    fixture
+        .meta
+        .script_report_reads(vec![Some(uploading), None]);
+    assert_eq!(fixture.put("att_2", b"logs").unwrap_err().status(), 404);
+    assert_eq!(fixture.blobs.keys(), Vec::<String>::new());
+}

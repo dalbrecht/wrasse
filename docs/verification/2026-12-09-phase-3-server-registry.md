@@ -31,6 +31,9 @@ This is the last of four PRs for Task 3.2, which it completes.
     then the row with its attachment rows through the new conditional
     `MetaStore::delete_report_if_current` (which replaces `delete_report`). A blob failure
     leaves the tombstone and its rows as the record of what is left.
+  - An upload whose blob lands after a reduce or an expiry claimed its report (Codex review
+    on PR #29) reads the report again after marking the attachment, finds it reduced or
+    gone, deletes its own blob and answers `410` or `404`, so no blob outlives its row.
   - It deletes at most `batch` reports per kind each run and says when there is more.
   - A window longer than the time range keeps everything instead of overflowing.
 - **`Retention`** joins `ServerConfig`.
@@ -41,8 +44,8 @@ This is the last of four PRs for Task 3.2, which it completes.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 105 unit tests and 19 migration tests pass |
-| `make ci-rs` | passes; `wrasse-server` 2496 of 2496 lines (floor 100%) |
+| `cargo test -p wrasse-server` | 106 unit tests and 19 migration tests pass |
+| `make ci-rs` | passes; `wrasse-server` 2509 of 2509 lines (floor 100%) |
 | Expiry edges | a report exactly 24 h old stays and one second later goes; a failed blob delete keeps the report for the next run |
 
 ## Not verified
@@ -56,5 +59,4 @@ This is the last of four PRs for Task 3.2, which it completes.
   deleted is retried only once its tombstone expires (30 days), unless a patch prunes it
   first.
 - `has_more` counts deletions, so a run that skipped reports which changed after its query
-  can say there is no more when its query was full; the next scheduled run picks them up. An upload still running when its
-  report expires can store a blob after the delete; that blob has no row and is not swept.
+  can say there is no more when its query was full; the next scheduled run picks them up.
