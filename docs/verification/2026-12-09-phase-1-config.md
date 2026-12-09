@@ -4,14 +4,14 @@
 - **Date:** 2026-12-09
 - **PR:** see the PR that adds this file
 - **Related:** `docs/plans/2026-12-08-wrasse-implementation-plan.md` (Task 1.6), spec "Core" and "Configuration"
-- **Commit verified:** `8302284`
+- **Commit verified:** `cdf0aba`
 
 ## Summary
 
 `wrasse-core::config` parses a `WrasseConfig` (endpoint, app info, optional tester token, queue
 directory, app redaction rules and report kinds) from JSON with unknown fields rejected, and
 `activate` validates it into an `ActiveConfig` that holds the compiled `Redactor`. The endpoint
-must be `https`, or `http` on a loopback host, with no credentials, query or fragment. A tester
+must be `https`, or `http` on a loopback host, with a well-formed host name or IP literal, an optional port from 1 to 65535, and no credentials, query or fragment. A tester
 token is 16 to 512 printable characters. Kinds default to bug, idea, ux and question; at most 20,
 each a unique slug. Errors are typed (`Malformed`, `Invalid`, `App`, `Redaction`) and name the
 field and the fix.
@@ -22,8 +22,8 @@ Linux container, Rust 1.99.0.
 
 | Suite | Command | Result |
 |-------|---------|--------|
-| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; wrasse-core 986 of 986 lines (100%); deny and audit ok |
-| Golden | `make ci-golden` | 11 passed, including 4 valid and 20 invalid configs in `conformance/config/` |
+| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; wrasse-core 1009 of 1009 lines (100%); deny and audit ok |
+| Golden | `make ci-golden` | 11 passed, including 5 valid and 28 invalid configs in `conformance/config/` |
 | Dependency age | `make ci-deps` | 0 added versions |
 | Standards | `make ci-standards` | 20 pass, 1 warn, 0 fail |
 
