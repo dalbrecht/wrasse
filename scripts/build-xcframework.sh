@@ -19,6 +19,10 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
+# Match the minimums in platforms/apple/Package.swift, so the C objects that ring compiles are not
+# built for the runner's newer OS (the linker warns on every one of them otherwise).
+export MACOSX_DEPLOYMENT_TARGET=14.0 IPHONEOS_DEPLOYMENT_TARGET=17.0
+
 rustup target add "${TARGETS[@]}" >/dev/null
 for target in "${TARGETS[@]}"; do
   cargo build --locked --profile "$PROFILE" -p wrasse-ffi --target "$target"

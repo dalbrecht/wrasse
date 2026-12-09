@@ -14,8 +14,8 @@
   `lipo` and packages `platforms/apple/build/WrasseFFIC.xcframework` with the generated header
   and module map. `Package.swift` uses it as a binary target when it exists and otherwise links
   the host debug library.
-- `make ios-build` builds the Swift package for `generic/platform=iOS` and
-  `generic/platform=iOS Simulator` against the XCFramework.
+- `make ios-build` builds the Swift package with `swift build` for `arm64-apple-ios17.0` and
+  `arm64-apple-ios17.0-simulator` against the XCFramework, warnings as errors.
 - `make aar` (`scripts/build-aar.sh`) builds `libwrasse_ffi.so` for arm64-v8a, armeabi-v7a and
   x86_64 (API 26) with cargo-ndk 4.1.2, assembles `platforms/android/aar` (AGP 8.11.1,
   compileSdk 36, JNA's Android AAR as a dependency, consumer ProGuard rules for JNA and the

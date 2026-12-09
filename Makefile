@@ -94,8 +94,10 @@ xcframework: ## Build platforms/apple/build/WrasseFFIC.xcframework (iOS, iOS sim
 	./scripts/build-xcframework.sh
 
 ios-build: ## Build the Swift package against the XCFramework for an iOS device and the simulator
-	cd platforms/apple && for destination in "generic/platform=iOS" "generic/platform=iOS Simulator"; do \
-		xcodebuild -quiet -scheme WrasseFFI -destination "$$destination" build || exit 1; \
+	for platform in "iphoneos arm64-apple-ios17.0" "iphonesimulator arm64-apple-ios17.0-simulator"; do \
+		set -- $$platform; \
+		swift build --package-path platforms/apple --scratch-path platforms/apple/.build/$$1 \
+			--sdk "$$(xcrun --sdk $$1 --show-sdk-path)" --triple $$2 -Xswiftc -warnings-as-errors || exit 1; \
 	done
 
 ci-android: ## Kotlin binding: drift, ktlint, detekt, JVM tests against the host library, then the AAR
