@@ -186,6 +186,10 @@ shells; 11 hardening and the open-source release.
 - [ ] **Task 3.4:** `wrasse-worker` (workers-rs): routing, D1 `MetaStore`, R2 `BlobStore`,
   tester-token and admin-token `AdminAuth`, Cron Trigger for expiries, `/health`, size check of
   the wasm build — test: contract suite and HTTP tests under `wrangler dev` with local D1/R2.
+  Lands in three PRs: (1) `SqlMetaStore` in `wrasse-server` over a `SqlDatabase` port
+  (ADR 0011), held to the contract on a real SQLite; (2) the Worker's D1 and R2 adapters,
+  with the contract run under `wrangler dev`; (3) routing, auth, the Cron Trigger, `/health`
+  and the wasm size check.
 - [ ] **Task 3.5:** Example `wrangler.toml` and a deploy guide using placeholder names; the
   real deployment goes in the c65 deployment repo.
 

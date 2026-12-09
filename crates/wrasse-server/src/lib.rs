@@ -17,6 +17,7 @@ pub mod memory;
 pub mod model;
 pub mod ports;
 pub mod registry;
+pub mod sql;
 pub mod status;
 
 use config::ServerConfig;
