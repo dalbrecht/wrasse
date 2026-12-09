@@ -27,7 +27,9 @@
 - **Responses.** Errors use the server's status, code and body, plus `Retry-After` when rate
   limited. Attachments are served with their stored MIME type, `Content-Disposition:
   attachment` and `nosniff`. A declared `Content-Length` over the limit is refused with 413
-  before the body is read.
+  before the body is read. Every body (report, attachment, admin JSON) is read chunk by chunk
+  and refused with 413 as soon as the bytes read pass the limit, so a chunked body without a
+  length can't make the Worker buffer more than the limit.
 - **Cron Trigger.** Each run expires stuck uploads, unreduced reports and tombstones, at most
   10 batches of 100 per kind. It logs one JSON line per batch.
 - **Logging.** Every failed request logs one JSON line: request id (`cf-ray`), operation,
@@ -40,7 +42,7 @@
 
 | Check | Result |
 | --- | --- |
-| `make ci-js` | passes; 14 Worker tests under `wrangler dev` (contract, auth, full report lifecycle, colonies, tester revoke, Cron expiry, 404/405, size budget) |
+| `make ci-js` | passes; 16 Worker tests under `wrangler dev` (contract, auth, full report lifecycle, colonies, tester revoke, Cron expiry, 404/405, size budget, 413 for a declared and for a chunked oversized report) |
 | `make ci-rs` | passes; workspace 6360 of 6372 lines; `wrasse-server` 100% |
 | `make ci-standards` | passes |
 
@@ -59,8 +61,10 @@ The HTTP tests follow a report from start to finish:
 
 - **Real Cloudflare.** All of this ran in wrangler's local runtime with local D1 and R2. The
   deployment is Task 3.5.
-- **Rate limiting and the 413 path over HTTP.** The server crate's unit tests cover them; the
-  HTTP tests don't send 61 reports or a 20 MB body.
+- **Rate limiting and the attachment 413 over HTTP.** The server crate's unit tests cover rate
+  limiting, and the body reader's unit tests cover the byte count; the HTTP tests don't send 61
+  reports or a 20 MB attachment. wrangler's local proxy may add a length to the chunked test
+  body, so that test shows a 413 but not which of the two checks gave it.
 - **The `misconfigured` responses.** They aren't exercised, because the test config is always
   complete.
 - **Size of the deploy build.** The budget is checked on the `contract` build, which is

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The Worker's entry points: the API (spec: Server) and the expiry Cron Trigger.
 
+use futures_util::StreamExt;
 use serde_json::{Value, json};
 use worker::{
     Context, Env, Headers, Request, Response, Result, ScheduleContext, ScheduledEvent,
@@ -15,6 +16,7 @@ use wrasse_server::registry::{self, colony_json, tester_json};
 use wrasse_server::sql::SqlMetaStore;
 use wrasse_server::{expiry, intake};
 
+use crate::body::LimitedBody;
 use crate::config::server_config;
 use crate::d1::D1Sql;
 use crate::host::{CryptoIds, WorkerClock};
@@ -198,21 +200,18 @@ async fn serve(
                 attachment_id,
             } = route
             {
-                refuse_oversized(
+                let bytes = read_limited(
                     request,
                     server.config.limits.max_attachment_bytes,
                     "attachment",
-                )?;
-                let bytes = request.bytes().await?;
+                )
+                .await?;
                 let stored =
                     intake::put_attachment(&server, &tester, report_id, attachment_id, bytes)
                         .await?;
                 json_response(200, &stored.to_body())?
             } else {
-                let limit =
-                    u64::try_from(server.config.limits.max_report_body_bytes).unwrap_or(u64::MAX);
-                refuse_oversized(request, limit, "report")?;
-                let body = request.bytes().await?;
+                let body = read_limited(request, json_body_limit(server.config), "report").await?;
                 let created = intake::create_report(&server, &tester, &body).await?;
                 json_response(created.http_status(), &created.to_body())?
             }
@@ -231,7 +230,7 @@ async fn serve(
             json_response(200, &detail.to_body())?
         }
         Route::PatchReport { report_id } => {
-            let patch = ReportPatch::from_json(&request.bytes().await?)?;
+            let patch = ReportPatch::from_json(&read_json_body(request, server.config).await?)?;
             let report = admin::patch_report(&server, report_id, patch).await?;
             json_response(200, &report_json(&report, true))?
         }
@@ -259,12 +258,22 @@ async fn serve(
         }
         Route::CreateColony => {
             let ids = CryptoIds::new().map_err(worker::Error::from)?;
-            let colony = registry::create_colony(&server, &ids, &request.bytes().await?).await?;
+            let colony = registry::create_colony(
+                &server,
+                &ids,
+                &read_json_body(request, server.config).await?,
+            )
+            .await?;
             json_response(201, &colony_json(&colony))?
         }
         Route::EnrolTester => {
             let ids = CryptoIds::new().map_err(worker::Error::from)?;
-            let enrolled = registry::enrol_tester(&server, &ids, &request.bytes().await?).await?;
+            let enrolled = registry::enrol_tester(
+                &server,
+                &ids,
+                &read_json_body(request, server.config).await?,
+            )
+            .await?;
             json_response(201, &enrolled.to_body())?
         }
         Route::RevokeTester { tester_id } => {
@@ -275,23 +284,38 @@ async fn serve(
     Ok(response)
 }
 
-/// Refuses a body whose declared length is over `limit` before reading it.
-fn refuse_oversized(
-    request: &Request,
+/// The largest JSON body the Worker reads: the report limit, the largest one the spec names.
+/// Admin bodies (a patch, a colony, a tester) are far smaller, so they share it.
+fn json_body_limit(config: &ServerConfig) -> u64 {
+    u64::try_from(config.limits.max_report_body_bytes).unwrap_or(u64::MAX)
+}
+
+/// Reads an admin JSON body under [`json_body_limit`].
+async fn read_json_body(
+    request: &mut Request,
+    config: &ServerConfig,
+) -> std::result::Result<Vec<u8>, Failure> {
+    read_limited(request, json_body_limit(config), "request body").await
+}
+
+/// Reads the body chunk by chunk and stops as soon as it passes `limit`, so a body sent without
+/// a `Content-Length` (chunked) can't make the Worker buffer more than the limit. A declared
+/// length over the limit is refused before anything is read.
+async fn read_limited(
+    request: &mut Request,
     limit: u64,
     what: &'static str,
-) -> std::result::Result<(), Failure> {
-    let declared = request.headers().get("content-length")?;
-    let actual = declared.and_then(|length| length.parse::<u64>().ok());
-    match actual {
-        Some(actual) if actual > limit => Err(ServerError::PayloadTooLarge {
-            what,
-            actual,
-            limit,
-        }
-        .into()),
-        _ => Ok(()),
+) -> std::result::Result<Vec<u8>, Failure> {
+    let mut body = LimitedBody::new(what, limit);
+    body.check_declared(request.headers().get("content-length")?.as_deref())?;
+    if request.inner().body().is_none() {
+        return Ok(Vec::new());
     }
+    let mut chunks = request.stream()?;
+    while let Some(chunk) = chunks.next().await {
+        body.push(&chunk?)?;
+    }
+    Ok(body.into_bytes())
 }
 
 /// The Cron Trigger: deletes expired reports, tombstones and stuck uploads in batches.

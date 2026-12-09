@@ -8,6 +8,7 @@
 //! and the adapters and entry points are tested over HTTP under `wrangler dev` (`make ci-js`).
 #![deny(missing_docs)]
 
+pub mod body;
 pub mod config;
 pub mod ids;
 pub mod query;

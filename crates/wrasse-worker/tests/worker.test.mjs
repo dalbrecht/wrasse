@@ -158,6 +158,40 @@ test("refuses a device without a valid tester token", async () => {
   assert.equal((await call("POST", "/v1/reports", { token: adminToken, body: report })).status, 401);
 });
 
+test("stops reading a report body sent without a length once it passes the limit", async () => {
+  // A chunked body declares no Content-Length, so only counting the bytes as they arrive
+  // keeps the Worker from buffering it whole.
+  const chunk = new Uint8Array(16 * 1024).fill(0x20);
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      if (sent >= 8) controller.close();
+      else {
+        sent += 1;
+        controller.enqueue(chunk);
+      }
+    },
+  });
+  const response = await fetch(`${baseUrl}/v1/reports`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${tester.token}`, "content-type": "application/json" },
+    body,
+    duplex: "half",
+  });
+  assert.equal(response.status, 413);
+  const payload = await response.json();
+  assert.equal(payload.error.code, "payload_too_large");
+});
+
+test("refuses a declared length over the limit", async () => {
+  const oversized = await call("POST", "/v1/reports", {
+    token: tester.token,
+    body: new Uint8Array(64 * 1024 + 1),
+  });
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.body.error.code, "payload_too_large");
+});
+
 test("lists, reads and serves the report to a triage tool", async () => {
   const page = await call("GET", "/v1/reports?app=awayteam&status=new&limit=10", { token: adminToken });
   assert.equal(page.status, 200);
