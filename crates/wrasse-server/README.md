@@ -16,20 +16,24 @@ report status machine and prune-on-reduce run over ports that each host implemen
 - `ports`: `MetaStore`, `BlobStore` (async, not `Send`) and `Clock`.
 - `memory`: in-memory stores and a fixed clock for tests, plus a `block_on` for their
   always-ready futures.
+- `config`: the limits and apps from `wrasse.toml` that the handlers read.
+- `auth`: tester tokens, stored and looked up only as their SHA-256.
+- `intake`: the device routes, `POST /v1/reports` and `PUT /v1/reports/{id}/attachments/{att_id}`.
+- `Server`: the ports and configuration that every handler takes.
 
-The handlers arrive in the following Task 3.2 PRs.
+The admin routes and reduce-and-prune arrive in the following Task 3.2 PRs.
 
 ## Usage
 
-Hosts implement the ports over their storage and call the handlers. Tests use the in-memory
-stores:
+Hosts implement the ports over their storage, build a `Server` per request and call the
+handlers. A handler returns a value with `http_status()` and `to_body()`, or a `ServerError`
+with `status()`, `retry_after_secs()` and `to_body()`:
 
 ```rust
-use wrasse_server::memory::{MemoryMetaStore, block_on};
-use wrasse_server::ports::MetaStore;
-
-let store = MemoryMetaStore::new();
-assert_eq!(block_on(store.report("01JF3K8Z9Q4V7M2N5P6R8T0W1X")).unwrap(), None);
+let tester = wrasse_server::auth::authenticate_tester(&meta, authorization).await?;
+let server = Server { meta: &meta, blobs: &blobs, clock: &clock, config: &config };
+let created = wrasse_server::intake::create_report(&server, &tester, &body).await?;
+respond(created.http_status(), created.to_body());
 ```
 
 ## Development

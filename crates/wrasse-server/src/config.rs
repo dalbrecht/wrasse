@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The parts of `wrasse.toml` the handlers read (spec: Configuration): limits and the apps the
+//! server accepts. Hosts load the file; the handlers take the parsed values.
+
+use wrasse_core::report::limits::REPORT_BYTES;
+
+/// Request limits (`[limits]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Limits {
+    /// Reports one tester token may create per hour (`reports_per_hour`).
+    pub reports_per_hour: u32,
+    /// Largest attachment, in bytes (`max_attachment_mb`).
+    pub max_attachment_bytes: u64,
+    /// Largest `POST /v1/reports` body, in bytes.
+    pub max_report_body_bytes: usize,
+}
+
+impl Default for Limits {
+    /// The spec's limits: 60 reports per hour, 20 MB attachments, 64 KB report bodies.
+    fn default() -> Self {
+        Self {
+            reports_per_hour: 60,
+            max_attachment_bytes: 20 * 1024 * 1024,
+            max_report_body_bytes: REPORT_BYTES,
+        }
+    }
+}
+
+/// One app the server accepts reports for (`[[apps]]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppConfig {
+    /// The app's id, as reports carry it in `app.id`.
+    pub id: String,
+    /// The report kinds the app offers.
+    pub kinds: Vec<String>,
+}
+
+impl AppConfig {
+    /// An app offering the spec's default kinds: `bug`, `idea`, `ux`, `question`.
+    #[must_use]
+    pub fn with_default_kinds(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            kinds: ["bug", "idea", "ux", "question"]
+                .map(str::to_owned)
+                .to_vec(),
+        }
+    }
+
+    /// Whether the app offers `kind`.
+    #[must_use]
+    pub fn offers_kind(&self, kind: &str) -> bool {
+        self.kinds.iter().any(|offered| offered == kind)
+    }
+}
+
+/// What the handlers need from the server's configuration.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ServerConfig {
+    /// Request limits.
+    pub limits: Limits,
+    /// The apps reports may come from.
+    pub apps: Vec<AppConfig>,
+}
+
+impl ServerConfig {
+    /// The app with id `app_id`, if the server accepts it.
+    #[must_use]
+    pub fn app(&self, app_id: &str) -> Option<&AppConfig> {
+        self.apps.iter().find(|app| app.id == app_id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn should_default_to_the_spec_limits() {
+        let limits = Limits::default();
+        assert_eq!(limits.reports_per_hour, 60);
+        assert_eq!(limits.max_attachment_bytes, 20_971_520);
+        assert_eq!(limits.max_report_body_bytes, 65_536);
+    }
+
+    #[test]
+    fn should_find_an_app_and_its_kinds() {
+        let config = ServerConfig {
+            apps: vec![AppConfig::with_default_kinds("awayteam")],
+            ..ServerConfig::default()
+        };
+        let app = config.app("awayteam").unwrap();
+        assert!(app.offers_kind("ux"));
+        assert!(!app.offers_kind("rant"));
+        assert_eq!(config.app("other"), None);
+    }
+}

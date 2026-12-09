@@ -28,5 +28,6 @@
 | [Task 2.5 golden vectors through every binding](verification/2026-12-09-phase-2-golden.md) | Verification | historical |
 | [Task 3.1 initial server schema](verification/2026-12-09-phase-3-schema.md) | Verification | historical |
 | [Task 3.2 part 1: server ports, errors and status machine](verification/2026-12-09-phase-3-server-ports.md) | Verification | historical |
+| [Task 3.2 part 2: report intake](verification/2026-12-09-phase-3-server-intake.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

@@ -3,7 +3,7 @@
 //! They mirror `migrations/0001_init.sql` column for column; the hosts map them to SQL.
 
 use jiff::Timestamp;
-use wrasse_core::report::{AttachmentKind, Channel, Severity};
+use wrasse_core::report::{AttachmentKind, Channel, Os, Severity};
 
 use crate::status::ReportStatus;
 
@@ -50,8 +50,8 @@ pub struct ReportRecord {
 /// rule that a reduced report holds none of these is kept by construction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportContents {
-    /// Operating system (`ios`, `android`, ...).
-    pub os: String,
+    /// Operating system.
+    pub os: Os,
     /// Its version.
     pub os_version: String,
     /// Device model.
@@ -85,6 +85,23 @@ pub struct AttachmentRecord {
     pub blob_key: String,
     /// When its bytes arrived.
     pub uploaded_at: Option<Timestamp>,
+}
+
+/// A tester enrolled for one app. The token itself is never stored, only its hash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TesterRecord {
+    /// Tester id (`tst_...`).
+    pub id: String,
+    /// The app the token is for.
+    pub app_id: String,
+    /// Who the tester is, for the admin.
+    pub name: String,
+    /// Lowercase hex SHA-256 of the token.
+    pub token_hash: String,
+    /// When the tester was enrolled.
+    pub created_at: Timestamp,
+    /// When the token was revoked.
+    pub revoked_at: Option<Timestamp>,
 }
 
 /// The blob key for an attachment: `{app_id}/{yyyy}/{mm}/{report_id}/{att_id}.{ext}` (spec:
