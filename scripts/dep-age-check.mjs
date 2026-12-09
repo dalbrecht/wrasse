@@ -16,25 +16,46 @@ import { parseArgs } from "node:util";
 const USER_AGENT = "wrasse-ci-dependency-age-gate";
 const LOOKUP_CONCURRENCY = 8;
 
-/** Registry packages under the `packages:` section of a pnpm v9 lockfile. */
+/**
+ * Registry packages under the `packages:` section of a pnpm v9 lockfile. A layout this parser does
+ * not recognise throws instead of returning fewer packages: the lockfile comes from the change
+ * being gated, so an unread section must never read as "nothing was added".
+ */
 export function parsePnpmLock(text) {
+  if (text.trim() === "") return [];
+  if (!/^lockfileVersion: '9\.0'$/m.test(text)) {
+    throw new Error(
+      "unsupported pnpm-lock.yaml: expected lockfileVersion '9.0'; run pnpm install with the pinned pnpm",
+    );
+  }
   const entries = [];
   let isInPackages = false;
+  let isFirstInSection = false;
   for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
     if (/^\S/.test(line)) {
       isInPackages = line.trimEnd() === "packages:";
+      isFirstInSection = isInPackages;
       continue;
     }
-    const key = isInPackages ? /^ {2}'?([^\s']+?)'?:\s*$/.exec(line)?.[1] : undefined;
-    if (!key) continue;
-    const separator = key.lastIndexOf("@");
-    if (separator <= 0) continue;
+    if (!isInPackages) continue;
+    const indent = line.length - line.trimStart().length;
+    if ((isFirstInSection && indent !== 2) || indent < 2 || indent === 3) {
+      throw new Error(`unsupported pnpm-lock.yaml layout near "${line.trim()}"; regenerate it with pnpm install`);
+    }
+    isFirstInSection = false;
+    if (indent !== 2) continue;
+    const key = /^ {2}'?([^\s']+?)'?:\s*$/.exec(line)?.[1];
+    const separator = key?.lastIndexOf("@") ?? -1;
+    if (!key || separator <= 0) {
+      throw new Error(`unsupported pnpm-lock.yaml layout near "${line.trim()}"; regenerate it with pnpm install`);
+    }
     entries.push({ ecosystem: "npm", name: key.slice(0, separator), version: key.slice(separator + 1) });
   }
   return entries;
 }
 
-/** crates.io packages in a Cargo.lock; workspace members and git sources have no registry date. */
+/** crates.io packages in a Cargo.lock; workspace members and git sources have no registry date. Throws on an unreadable package. */
 export function parseCargoLock(text) {
   return text
     .split(/^\[\[package\]\]$/m)
@@ -44,7 +65,15 @@ export function parseCargoLock(text) {
       version: /^version = "([^"]+)"$/m.exec(block)?.[1],
       source: /^source = "([^"]+)"$/m.exec(block)?.[1] ?? "",
     }))
-    .filter((entry) => entry.name && entry.version && entry.source.startsWith("registry+"))
+    .map((entry) => {
+      if (!entry.name || !entry.version) {
+        throw new Error(
+          "unsupported Cargo.lock layout: a [[package]] has no readable name or version; run cargo update -w",
+        );
+      }
+      return entry;
+    })
+    .filter((entry) => entry.source.startsWith("registry+"))
     .map(({ name, version }) => ({ ecosystem: "crates", name, version }));
 }
 

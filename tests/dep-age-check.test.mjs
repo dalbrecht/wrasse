@@ -122,3 +122,21 @@ test("should_fail_closed_when_a_registry_has_no_publish_date", async () => {
     /no publish date for npm ghost@1.0.0/,
   );
 });
+
+test("should_refuse_a_pnpm_lock_whose_packages_are_indented_differently", () => {
+  const reindented = PNPM_LOCK.replace(/^ {2}(\S)/gm, "    $1");
+  assert.throws(() => parsePnpmLock(reindented), /unsupported pnpm-lock.yaml layout/);
+});
+
+test("should_refuse_a_pnpm_lock_of_an_unknown_lockfile_version", () => {
+  assert.throws(() => parsePnpmLock(PNPM_LOCK.replace("'9.0'", "'6.0'")), /lockfileVersion '9.0'/);
+});
+
+test("should_treat_a_missing_pnpm_lock_as_no_packages", () => {
+  assert.deepEqual(parsePnpmLock(""), []);
+});
+
+test("should_refuse_a_cargo_lock_package_it_cannot_read", () => {
+  const mangled = CARGO_LOCK.replace('name = "serde"', 'name="serde"');
+  assert.throws(() => parseCargoLock(mangled), /unsupported Cargo.lock layout/);
+});
