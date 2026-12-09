@@ -103,6 +103,17 @@ pub trait QueueStore {
     /// # Errors
     /// [`StoreError`] when it cannot be removed.
     fn remove(&mut self, report_id: &str) -> Result<(), StoreError>;
+    /// The RFC 3339 time before which no entry is sent, set when the server was unavailable
+    /// or rate-limiting, so the cooldown outlives one flush and an app restart.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store cannot be read.
+    fn halted_until(&self) -> Result<Option<String>, StoreError>;
+    /// Stores or clears the queue-wide cooldown.
+    ///
+    /// # Errors
+    /// [`StoreError`] when it cannot be written.
+    fn set_halted_until(&mut self, until: Option<&str>) -> Result<(), StoreError>;
 }
 
 /// How the ingest API answered a failed request.
@@ -305,7 +316,15 @@ pub fn flush(
     let mut entries = store.entries()?;
     entries.sort_by_key(|entry| entry.sequence);
     let mut outcome = FlushOutcome::default();
-    let mut halted_until: Option<Timestamp> = None;
+    // A cooldown from an earlier flush still holds every entry, new ones included.
+    let stored_halt = match store.halted_until()? {
+        Some(text) => Some(parse_time(&text)?),
+        None => None,
+    };
+    let mut halted_until = stored_halt.filter(|until| *until > now_time);
+    if stored_halt.is_some() && halted_until.is_none() {
+        store.set_halted_until(None)?;
+    }
     let mut remaining = Vec::new();
     for mut entry in entries {
         if halted_until.is_some() || !is_due(&entry, now_time) {
@@ -338,7 +357,9 @@ pub fn flush(
                 };
                 schedule_retry(store, &mut entry, now_time, retry_after, error.describe())?;
                 if halts {
-                    halted_until = Some(due_time(&entry, now_time));
+                    let until = due_time(&entry, now_time);
+                    store.set_halted_until(Some(&until.to_string()))?;
+                    halted_until = Some(until);
                 }
                 remaining.push(entry);
             }
@@ -466,6 +487,7 @@ pub fn backoff_seconds(attempts: u32) -> i64 {
 pub struct MemoryQueueStore {
     entries: BTreeMap<String, QueueEntry>,
     attachments: BTreeMap<(String, String), Vec<u8>>,
+    halted_until: Option<String>,
 }
 
 impl MemoryQueueStore {
@@ -510,6 +532,15 @@ impl QueueStore for MemoryQueueStore {
     fn remove(&mut self, report_id: &str) -> Result<(), StoreError> {
         self.entries.remove(report_id);
         self.attachments.retain(|(owner, _), _| owner != report_id);
+        Ok(())
+    }
+
+    fn halted_until(&self) -> Result<Option<String>, StoreError> {
+        Ok(self.halted_until.clone())
+    }
+
+    fn set_halted_until(&mut self, until: Option<&str>) -> Result<(), StoreError> {
+        self.halted_until = until.map(str::to_owned);
         Ok(())
     }
 }
