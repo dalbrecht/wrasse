@@ -109,6 +109,11 @@ pub enum DraftError {
         limits::ATTACHMENTS
     )]
     TooManyAttachments,
+    /// The shell tried to attach logs itself. The recorder adds the logs at submit, after
+    /// redaction and only when the tester agrees, so a logs attachment from outside would
+    /// skip both.
+    #[error("logs are attached by the recorder at submit; forward log lines with log_line instead")]
+    ReservedAttachmentKind,
     /// The attachment is larger than [`MAX_ATTACHMENT_BYTES`].
     #[error(
         "the attachment is {actual} bytes, over the limit of {MAX_ATTACHMENT_BYTES}; send a smaller file"
@@ -131,6 +136,7 @@ impl DraftError {
             Self::Trigger(_) => "invalid_trigger",
             Self::KindNotOffered { .. } => "kind_not_offered",
             Self::TooManyAttachments => "too_many_attachments",
+            Self::ReservedAttachmentKind => "reserved_attachment_kind",
             Self::AttachmentTooLarge { .. } => "attachment_too_large",
             Self::Report(error) => error.code(),
         }
@@ -212,7 +218,8 @@ impl Recorder {
     /// Adds an attachment (a screenshot, recording or file) to an open draft.
     ///
     /// # Errors
-    /// [`DraftError::UnknownDraft`], [`DraftError::TooManyAttachments`],
+    /// [`DraftError::UnknownDraft`], [`DraftError::ReservedAttachmentKind`] for
+    /// [`AttachmentKind::Logs`], [`DraftError::TooManyAttachments`],
     /// [`DraftError::AttachmentTooLarge`], or [`DraftError::Report`] for an empty attachment, a
     /// bad MIME type or `annotated` on anything but a screenshot.
     pub fn attach(
@@ -227,6 +234,9 @@ impl Recorder {
             .drafts
             .get_mut(&draft)
             .ok_or(DraftError::UnknownDraft(draft))?;
+        if kind == AttachmentKind::Logs {
+            return Err(DraftError::ReservedAttachmentKind);
+        }
         // The logs attachment is added at submit, so it needs a free slot too.
         if open.attachments.len() + 1 >= limits::ATTACHMENTS {
             return Err(DraftError::TooManyAttachments);
@@ -456,12 +466,14 @@ mod tests {
         assert_eq!(error.unwrap_err().code(), "attachment_too_large");
         let error = recorder.attach(
             draft,
-            AttachmentKind::Logs,
+            AttachmentKind::File,
             "text/plain",
             vec![1],
             Some(true),
         );
         assert_eq!(error.unwrap_err().code(), "invalid");
+        let error = recorder.attach(draft, AttachmentKind::Logs, "text/plain", vec![1], None);
+        assert_eq!(error.unwrap_err().code(), "reserved_attachment_kind");
         for _ in 0..limits::ATTACHMENTS - 1 {
             recorder
                 .attach(

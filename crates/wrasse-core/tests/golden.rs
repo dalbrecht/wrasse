@@ -310,15 +310,17 @@ fn replay_draft_steps(recorder: &mut Recorder, steps: &[Value]) -> Option<Submis
                 let kind: AttachmentKind = serde_json::from_value(step["kind"].clone()).unwrap();
                 let bytes = vec![0; usize::try_from(step["bytes"].as_u64().unwrap()).unwrap()];
                 let annotated = step["annotated"].as_bool();
-                recorder
-                    .attach(
-                        draft.unwrap(),
-                        kind,
-                        step["mime"].as_str().unwrap(),
-                        bytes,
-                        annotated,
-                    )
-                    .unwrap();
+                let result = recorder.attach(
+                    draft.unwrap(),
+                    kind,
+                    step["mime"].as_str().unwrap(),
+                    bytes,
+                    annotated,
+                );
+                match step["error"].as_str() {
+                    Some(code) => assert_eq!(result.unwrap_err().code(), code),
+                    None => result.unwrap(),
+                }
             }
             "submit" => {
                 let form: FormInput = serde_json::from_value(step["form"].clone()).unwrap();

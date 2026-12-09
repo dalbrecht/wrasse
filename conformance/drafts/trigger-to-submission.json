@@ -82,6 +82,13 @@
     },
     {
       "op": "attach",
+      "kind": "logs",
+      "mime": "text/plain",
+      "bytes": 64,
+      "error": "reserved_attachment_kind"
+    },
+    {
+      "op": "attach",
       "kind": "screenshot",
       "mime": "image/png",
       "bytes": 412880,
