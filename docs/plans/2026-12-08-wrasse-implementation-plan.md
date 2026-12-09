@@ -128,7 +128,7 @@ shells; 11 hardening and the open-source release.
 
 ### Phase 1: The core (`wrasse-core`)
 
-- [ ] **Task 1.1:** Schema types (`FeedbackReport` and parts), serde, field limits; generate
+- [x] **Task 1.1:** Schema types (`FeedbackReport` and parts), serde, field limits; generate
   `conformance/schema/feedback-report.v1.json` — `crates/wrasse-core/src/report.rs` — test:
   `should_reject_note_over_4000_chars`, `should_round_trip_every_golden_report`.
 - [ ] **Task 1.2:** Redaction engine: built-in rules (email, bearer, API-key shapes,

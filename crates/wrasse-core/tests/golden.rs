@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Replays the language-neutral golden vectors in `conformance/` through the Rust core. Every
+//! other binding replays the same files (shared-core tenet: conformance is golden vectors).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use wrasse_core::report::{FeedbackReport, json_schema};
+
+fn conformance(relative: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../conformance")
+        .join(relative)
+}
+
+fn vectors(relative: &str) -> Vec<(String, String)> {
+    let mut files: Vec<_> = fs::read_dir(conformance(relative))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect();
+    files.sort();
+    assert!(
+        !files.is_empty(),
+        "no golden vectors in conformance/{relative}"
+    );
+    files
+        .into_iter()
+        .map(|path| {
+            (
+                path.file_name().unwrap().to_string_lossy().into_owned(),
+                fs::read_to_string(path).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn should_round_trip_every_golden_report() {
+    for (name, json) in vectors("reports/valid") {
+        let report =
+            FeedbackReport::from_json(&json).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let again = FeedbackReport::from_json(&report.to_json()).unwrap();
+        assert_eq!(again, report, "{name} changed in a round trip");
+    }
+}
+
+#[test]
+fn should_reject_every_invalid_golden_report_with_its_expected_error() {
+    for (name, json) in vectors("reports/invalid") {
+        let vector: Value = serde_json::from_str(&json).unwrap();
+        let expected_code = vector["error"]["code"].as_str().unwrap();
+        let expected_field = vector["error"]["field"].as_str();
+        let error = FeedbackReport::from_json(&vector["report"].to_string())
+            .expect_err(&format!("{name} was accepted"));
+        assert_eq!(
+            (error.code(), error.field()),
+            (expected_code, expected_field),
+            "{name}: {error}"
+        );
+    }
+}
+
+/// Fails when the committed JSON Schema no longer matches the types. Run with
+/// `WRASSE_BLESS=1 cargo test -p wrasse-core --test golden` (or `make gen-schema`) to rewrite it.
+#[test]
+fn should_match_the_committed_json_schema() {
+    let path = conformance("schema/feedback-report.v1.json");
+    let generated = json_schema();
+    if std::env::var_os("WRASSE_BLESS").is_some() {
+        fs::write(&path, &generated).unwrap();
+    }
+    let committed = fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        committed == generated,
+        "conformance/schema/feedback-report.v1.json is out of date; run `make gen-schema` and commit it"
+    );
+}

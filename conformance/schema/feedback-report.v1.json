@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeedbackReport",
+  "description": "A tester's feedback report, as built by the core and serialized to JSON.",
+  "type": "object",
+  "properties": {
+    "app": {
+      "description": "The build the report came from.",
+      "$ref": "#/$defs/AppInfo"
+    },
+    "attachments": {
+      "description": "Attachments, uploaded separately and referenced by id.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AttachmentRef"
+      },
+      "maxItems": 10
+    },
+    "context": {
+      "description": "Where in the app the tester was.",
+      "$ref": "#/$defs/ReportContext"
+    },
+    "created_at": {
+      "description": "RFC 3339 time the report was started, passed in by the shell.",
+      "type": "string"
+    },
+    "id": {
+      "description": "ULID made on the device, so a retry never creates a duplicate.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "The report's kind: `bug`, `idea`, `ux`, `question` or an app's own.",
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "note": {
+      "description": "The tester's note.",
+      "type": "string",
+      "maxLength": 4000
+    },
+    "platform": {
+      "description": "The device and screen the report came from.",
+      "$ref": "#/$defs/PlatformInfo"
+    },
+    "reporter": {
+      "description": "Who sent it.",
+      "$ref": "#/$defs/Reporter",
+      "default": {}
+    },
+    "schema": {
+      "description": "Schema version; always 1 for this type.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "severity": {
+      "description": "How bad a bug is; only on bugs.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Severity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tags": {
+      "description": "Free-form tags.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created_at",
+    "kind",
+    "note",
+    "app",
+    "platform",
+    "context"
+  ],
+  "$defs": {
+    "AppInfo": {
+      "description": "The build a report came from.",
+      "type": "object",
+      "properties": {
+        "build": {
+          "description": "Build number.",
+          "type": "string"
+        },
+        "channel": {
+          "description": "Distribution channel.",
+          "$ref": "#/$defs/Channel"
+        },
+        "commit": {
+          "description": "Short git SHA baked in at build time.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{4,40}$"
+        },
+        "id": {
+          "description": "The app's id in Wrasse.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Marketing version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "build",
+        "commit",
+        "channel"
+      ]
+    },
+    "AttachmentKind": {
+      "description": "What an attachment is.",
+      "oneOf": [
+        {
+          "description": "A screenshot, possibly marked up.",
+          "type": "string",
+          "const": "screenshot"
+        },
+        {
+          "description": "The log buffer.",
+          "type": "string",
+          "const": "logs"
+        },
+        {
+          "description": "A screen recording.",
+          "type": "string",
+          "const": "recording"
+        },
+        {
+          "description": "Any other file.",
+          "type": "string",
+          "const": "file"
+        }
+      ]
+    },
+    "AttachmentRef": {
+      "description": "An attachment uploaded separately and referenced by id.",
+      "type": "object",
+      "properties": {
+        "annotated": {
+          "description": "Whether the tester marked up the screenshot.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "bytes": {
+          "description": "Size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "description": "Attachment id, unique within the report.",
+          "type": "string"
+        },
+        "mime": {
+          "description": "MIME type.",
+          "type": "string"
+        },
+        "type": {
+          "description": "What the attachment is.",
+          "$ref": "#/$defs/AttachmentKind"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "mime",
+        "bytes"
+      ]
+    },
+    "Channel": {
+      "description": "Where a build was distributed.",
+      "oneOf": [
+        {
+          "description": "A developer's own build.",
+          "type": "string",
+          "const": "dev"
+        },
+        {
+          "description": "`TestFlight`.",
+          "type": "string",
+          "const": "testflight"
+        },
+        {
+          "description": "Google Play internal testing.",
+          "type": "string",
+          "const": "play-internal"
+        },
+        {
+          "description": "A direct download.",
+          "type": "string",
+          "const": "direct"
+        },
+        {
+          "description": "A web preview deploy.",
+          "type": "string",
+          "const": "web-preview"
+        }
+      ]
+    },
+    "Orientation": {
+      "description": "Screen orientation.",
+      "oneOf": [
+        {
+          "description": "Taller than wide.",
+          "type": "string",
+          "const": "portrait"
+        },
+        {
+          "description": "Wider than tall.",
+          "type": "string",
+          "const": "landscape"
+        }
+      ]
+    },
+    "Os": {
+      "description": "Operating systems Wrasse ships a shell for.",
+      "oneOf": [
+        {
+          "description": "iOS.",
+          "type": "string",
+          "const": "ios"
+        },
+        {
+          "description": "iPadOS.",
+          "type": "string",
+          "const": "ipados"
+        },
+        {
+          "description": "Android.",
+          "type": "string",
+          "const": "android"
+        },
+        {
+          "description": "macOS.",
+          "type": "string",
+          "const": "macos"
+        },
+        {
+          "description": "Windows.",
+          "type": "string",
+          "const": "windows"
+        },
+        {
+          "description": "A web browser.",
+          "type": "string",
+          "const": "web"
+        }
+      ]
+    },
+    "PlatformInfo": {
+      "description": "The device and screen a report came from.",
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "Device model identifier.",
+          "type": "string"
+        },
+        "locale": {
+          "description": "BCP 47 locale.",
+          "type": "string"
+        },
+        "os": {
+          "description": "Operating system.",
+          "$ref": "#/$defs/Os"
+        },
+        "os_version": {
+          "description": "Operating system version.",
+          "type": "string"
+        },
+        "screen": {
+          "description": "The screen or window the report was taken on.",
+          "$ref": "#/$defs/Screen"
+        },
+        "theme": {
+          "description": "The appearance in use.",
+          "$ref": "#/$defs/Theme"
+        }
+      },
+      "required": [
+        "os",
+        "os_version",
+        "device",
+        "locale",
+        "screen",
+        "theme"
+      ]
+    },
+    "ReportContext": {
+      "description": "Where in the app the tester was when the report started.",
+      "type": "object",
+      "properties": {
+        "breadcrumbs": {
+          "description": "The last routes visited, oldest first.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20
+        },
+        "feature_flags": {
+          "description": "Feature flags in effect; values are booleans, numbers or strings.",
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        },
+        "route": {
+          "description": "Stable screen id from the shell's router, not a class name.",
+          "type": "string"
+        },
+        "state": {
+          "description": "App-chosen snapshot, redacted before send; at most 8 KB serialized.",
+          "type": "object",
+          "additionalProperties": true,
+          "default": {}
+        }
+      },
+      "required": [
+        "route"
+      ]
+    },
+    "Reporter": {
+      "description": "Who sent the report.",
+      "type": "object",
+      "properties": {
+        "tester_id": {
+          "description": "The tester's id, when the build carries a tester token.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Screen": {
+      "description": "Screen or window geometry, in points.",
+      "type": "object",
+      "properties": {
+        "h": {
+          "description": "Height in points.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "orientation": {
+          "description": "Orientation.",
+          "$ref": "#/$defs/Orientation"
+        },
+        "scale": {
+          "description": "Pixels per point.",
+          "type": "number",
+          "format": "double"
+        },
+        "w": {
+          "description": "Width in points.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "w",
+        "h",
+        "scale",
+        "orientation"
+      ]
+    },
+    "Severity": {
+      "description": "How bad a bug is.",
+      "oneOf": [
+        {
+          "description": "The tester cannot continue.",
+          "type": "string",
+          "const": "blocker"
+        },
+        {
+          "description": "Works, badly.",
+          "type": "string",
+          "const": "annoying"
+        },
+        {
+          "description": "Looks wrong.",
+          "type": "string",
+          "const": "cosmetic"
+        }
+      ]
+    },
+    "Theme": {
+      "description": "Light or dark appearance.",
+      "oneOf": [
+        {
+          "description": "Light appearance.",
+          "type": "string",
+          "const": "light"
+        },
+        {
+          "description": "Dark appearance.",
+          "type": "string",
+          "const": "dark"
+        }
+      ]
+    }
+  }
+}
