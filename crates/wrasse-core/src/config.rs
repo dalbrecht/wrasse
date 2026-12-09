@@ -180,10 +180,9 @@ fn validate_endpoint(endpoint: &str) -> Result<(), ConfigError> {
     {
         return Err(invalid("endpoint", REASON));
     }
-    let host = host_of(authority);
-    if host.is_empty() {
+    let Some(host) = host_of(authority) else {
         return Err(invalid("endpoint", REASON));
-    }
+    };
     if !is_https && !matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
         return Err(invalid(
             "endpoint",
@@ -193,15 +192,44 @@ fn validate_endpoint(endpoint: &str) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// The host part of `host[:port]`, keeping an IPv6 literal's brackets.
-fn host_of(authority: &str) -> &str {
-    if authority.starts_with('[') {
-        return authority
-            .find(']')
-            .and_then(|end| authority.get(..=end))
-            .unwrap_or_default();
+/// The host part of `host[:port]`, keeping an IPv6 literal's brackets, or `None` when the
+/// authority is not a well-formed host (a DNS name or IP address) with an optional port.
+fn host_of(authority: &str) -> Option<&str> {
+    let (host, port) = if let Some(literal) = authority.strip_prefix('[') {
+        let (address, after) = literal.split_once(']')?;
+        address.parse::<std::net::Ipv6Addr>().ok()?;
+        let port = match after {
+            "" => None,
+            _ => Some(after.strip_prefix(':')?),
+        };
+        (&authority[..address.len() + 2], port)
+    } else {
+        let (host, port) = match authority.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (authority, None),
+        };
+        let is_name = !host.is_empty()
+            && host
+                .split('.')
+                .all(|label| !label.is_empty() && label.bytes().all(is_name_byte));
+        if !is_name {
+            return None;
+        }
+        (host, port)
+    };
+    if let Some(port) = port {
+        let is_digits =
+            !port.is_empty() && port.len() <= 5 && port.bytes().all(|byte| byte.is_ascii_digit());
+        if !is_digits || !(1..=65_535).contains(&port.parse::<u32>().ok()?) {
+            return None;
+        }
     }
-    authority.split(':').next().unwrap_or_default()
+    Some(host)
+}
+
+/// Letters, digits, hyphens and underscores: the bytes of one label in a host name.
+fn is_name_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
 }
 
 fn validate_token(token: &str) -> Result<(), ConfigError> {
@@ -243,9 +271,11 @@ mod tests {
 
     #[test]
     fn should_keep_ipv6_brackets_when_finding_the_host() {
-        assert_eq!(host_of("[::1]:8787"), "[::1]");
-        assert_eq!(host_of("[::1"), "");
-        assert_eq!(host_of("example.com:443"), "example.com");
+        assert_eq!(host_of("[::1]:8787"), Some("[::1]"));
+        assert_eq!(host_of("[::1]"), Some("[::1]"));
+        assert_eq!(host_of("[::1"), None);
+        assert_eq!(host_of("example.com:443"), Some("example.com"));
+        assert_eq!(host_of("example.com"), Some("example.com"));
     }
 
     #[test]
