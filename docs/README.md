@@ -25,5 +25,6 @@
 | [Task 2.3 XCFramework and AAR verification](verification/2026-12-09-phase-2-native-packages.md) | Verification | historical |
 | [Task 2.4 wasm and web package verification](verification/2026-12-09-phase-2-wasm.md) | Verification | historical |
 | [Task 2.5 golden vectors through every binding](verification/2026-12-09-phase-2-golden.md) | Verification | historical |
+| [Task 3.1 initial server schema](verification/2026-12-09-phase-3-schema.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

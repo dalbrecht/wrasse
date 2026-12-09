@@ -170,8 +170,10 @@ shells; 11 hardening and the open-source release.
 
 ### Phase 3: The server on Cloudflare
 
-- [ ] **Task 3.1:** `migrations/0001_init.sql` (testers, colonies, reports, attachments,
-  indexes from the spec).
+- [x] **Task 3.1:** `migrations/0001_init.sql` (testers, colonies, reports, attachments,
+  indexes from the spec). The spec names no indexes, so they follow the server's lookups
+  (list pages, rate limit, token, colony, expiries); `crates/wrasse-server/tests/migrations.rs`
+  applies the file to a real SQLite and checks constraints and query plans.
 - [ ] **Task 3.2:** `wrasse-server` handlers as pure functions: create report (idempotent on
   id), put attachment (size cap, last one moves to `new`), list/get/patch, colonies, testers,
   status machine, reduce-and-prune producing tombstones, rate limit decisions, typed errors —
