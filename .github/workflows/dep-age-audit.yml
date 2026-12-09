@@ -44,9 +44,26 @@ jobs:
           closed_ids=$(gh issue list --repo "$REPO" --state closed --limit 1000 \
             --search 'dep-age-follow-up-for-pr- in:body author:app/github-actions' --json number --jq '.[].number') \
             || { echo "::error::could not enumerate closed follow-ups"; exit 1; }
-          for number in $open_ids $closed_ids; do
+          # The issue body is editable, so the marker search alone can lose a follow-up whose
+          # marker was removed. Also discover every follow-up from the durable side: the
+          # workflow's own `dep-age-follow-up: #<issue> approved-by @<login>` comment on each
+          # merged PR, which triage access cannot edit. A linked issue that lost its marker then
+          # fails the marker check below instead of vanishing from the audit.
+          linking_prs=$(gh pr list --repo "$REPO" --state merged --limit 1000 \
+            --search '"dep-age-follow-up: #" in:comments' --json number --jq '.[].number') \
+            || { echo "::error::could not enumerate PRs that link a follow-up"; exit 1; }
+          linked_ids=""
+          for linking_pr in $linking_prs; do
+            ids=$(gh api "repos/$REPO/issues/$linking_pr/comments" --paginate --slurp \
+              | jq -r '[.[][] | select(.user.login == "github-actions[bot]") | .body
+                        | capture("^dep-age-follow-up: #(?<n>[0-9]+) approved-by @[A-Za-z0-9-]+$") | .n] | .[]') \
+              || { echo "::error::could not read PR #$linking_pr comments"; exit 1; }
+            linked_ids="$linked_ids $ids"
+          done
+          for number in $(printf '%s\n' $open_ids $closed_ids $linked_ids | sort -un); do
             gh issue view "$number" --repo "$REPO" --json state,closedAt,body,comments \
-              --jq '{state, closedAt, body, cs: [.comments[] | {a: .author.login, t: .createdAt, b: .body}]}' > "issue.json"
+              --jq '{state, closedAt, body, cs: [.comments[] | {a: .author.login, t: .createdAt, b: .body}]}' > "issue.json" \
+              || { echo "::error::follow-up #$number (linked from a merged PR) could not be read; it may have been deleted or transferred"; rc=1; continue; }
             # Deadlines and approver come from IMMUTABLE data, not the editable
             # issue body: the PR number is in the marker; its mergedAt and head
             # SHA are fixed; the approver is the one the follow-up job froze in

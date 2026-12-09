@@ -14,6 +14,15 @@ on:
     # (re-applies it after a push); removing the label revokes — the run goes
     # red whatever comments exist.
     types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+  # release-please opens its PR with GITHUB_TOKEN, which starts no pull_request run, so its
+  # workflow dispatches this one on the release branch (the check lands on that head commit).
+  # A dispatched run has no PR, so no override can apply: any young version fails it.
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch the lockfiles are compared against
+        required: true
+        default: main
 # ci-hygiene: paths-exempt this is a REQUIRED check, so it must create a check
 # run on every PR — a `paths:` filter would leave non-manifest PRs waiting on a
 # status that never arrives (arch-08 §3.1: paths-filter + always-run gate, or
@@ -23,7 +32,7 @@ on:
 # One run per PR; a label or body edit cancels the run it supersedes instead of
 # stacking registry lookups (arch-08 §3.1).
 concurrency:
-  group: dep-age-${{ github.event.pull_request.number }}
+  group: dep-age-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   dep-age:
@@ -47,7 +56,7 @@ jobs:
         # Contract: see the header of scripts/dep-age-check.mjs. The BASE branch's copy runs:
         # a gate must never execute code supplied by the change it gates.
         env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || inputs.base }}
         run: |
           # The report lives OUTSIDE the checkout ($RUNNER_TEMP) and any file of
           # that name inside the checkout is removed first, so a PR cannot
