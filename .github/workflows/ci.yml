@@ -139,6 +139,11 @@ jobs:
         with:
           # The binding auto-fix pushes to the PR branch, so check out the branch, not the merge ref.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Gradle 8.14 and Kotlin 2.0 do not run on the image's default JDK (25); pin the build JDK.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
       - run: rustup show active-toolchain || rustup toolchain install
       - id: drift
         run: make check-bindings

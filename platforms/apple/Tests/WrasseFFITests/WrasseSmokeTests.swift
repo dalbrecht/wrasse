@@ -85,9 +85,9 @@ struct WrasseSmokeTests {
         let wrasse = try Wrasse(configJson: config())
         let draft = try wrasse.beginReport(triggerJson: trigger())
         wrasse.discard(draft: draft)
-        guard case .Draft(let code, _) = error(of: { _ = try wrasse.submit(draft: draft, form: bug()) })
-        else {
-            Issue.record("expected a draft error")
+        let error = thrown { _ = try wrasse.submit(draft: draft, form: bug()) }
+        guard case .Draft(let code, _) = error else {
+            Issue.record("expected a draft error, got \(String(describing: error))")
             return
         }
         #expect(code == "unknown_draft")
@@ -95,12 +95,9 @@ struct WrasseSmokeTests {
 
     @Test func shouldNameTheConfigFieldAtFault() {
         let endpoint = "ftp://wrasse.example.com"
-        guard
-            case .Config(let code, let field, _) = error(of: {
-                _ = try Wrasse(configJson: config(endpoint: endpoint))
-            })
-        else {
-            Issue.record("expected a config error")
+        let error = thrown { _ = try Wrasse(configJson: config(endpoint: endpoint)) }
+        guard case .Config(let code, let field, _) = error else {
+            Issue.record("expected a config error, got \(String(describing: error))")
             return
         }
         #expect(code == "invalid")
@@ -109,16 +106,16 @@ struct WrasseSmokeTests {
 
     @Test func shouldRejectATimeThatIsNotRFC3339() throws {
         let wrasse = try Wrasse(configJson: config())
-        guard case .Queue(let code, _) = error(of: { _ = try wrasse.flushQueue(now: "yesterday") })
-        else {
-            Issue.record("expected a queue error")
+        let error = thrown { _ = try wrasse.flushQueue(now: "yesterday") }
+        guard case .Queue(let code, _) = error else {
+            Issue.record("expected a queue error, got \(String(describing: error))")
             return
         }
         #expect(code == "invalid_time")
     }
 
     /// The `WrasseError` a call throws, or nil when it succeeds or throws something else.
-    func error(of call: () throws -> Void) -> WrasseError? {
+    func thrown(by call: () throws -> Void) -> WrasseError? {
         do {
             try call()
             return nil
