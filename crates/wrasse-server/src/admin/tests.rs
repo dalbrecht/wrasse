@@ -490,7 +490,12 @@ fn should_refuse_a_patch_built_on_a_report_another_request_changed() {
 fn should_say_not_found_when_the_report_was_deleted_meanwhile() {
     let fixture = complete();
     let seen_before_the_delete = fixture.stored();
-    block_on(fixture.meta.delete_report(REPORT_ID)).unwrap();
+    block_on(
+        fixture
+            .meta
+            .delete_report_if_current(REPORT_ID, seen_before_the_delete.updated_at),
+    )
+    .unwrap();
     fixture
         .meta
         .script_report_reads(vec![Some(seen_before_the_delete)]);

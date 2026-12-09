@@ -8,12 +8,14 @@ pub mod admin;
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod expiry;
 #[cfg(test)]
 mod fixture;
 pub mod intake;
 pub mod memory;
 pub mod model;
 pub mod ports;
+pub mod registry;
 pub mod status;
 
 use config::ServerConfig;

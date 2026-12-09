@@ -30,5 +30,6 @@
 | [Task 3.2 part 1: server ports, errors and status machine](verification/2026-12-09-phase-3-server-ports.md) | Verification | historical |
 | [Task 3.2 part 2: report intake](verification/2026-12-09-phase-3-server-intake.md) | Verification | historical |
 | [Task 3.2 part 3: admin report routes and reduce-and-prune](verification/2026-12-09-phase-3-server-admin.md) | Verification | historical |
+| [Task 3.2 part 4: colonies, testers and expiries](verification/2026-12-09-phase-3-server-registry.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

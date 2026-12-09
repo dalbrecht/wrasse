@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::Server;
 use crate::auth::hash_token;
-use crate::config::{AppConfig, Limits, ServerConfig};
+use crate::config::{AppConfig, Limits, Retention, ServerConfig};
 use crate::error::ServerError;
 use crate::intake::{CreatedReport, StoredAttachment, create_report, put_attachment};
 use crate::memory::{FixedClock, MemoryBlobStore, MemoryMetaStore, block_on};
@@ -41,6 +41,7 @@ impl Fixture {
             clock: FixedClock::new(at(NOW)),
             config: ServerConfig {
                 limits: Limits::default(),
+                retention: Retention::default(),
                 apps: vec![AppConfig::with_default_kinds("awayteam")],
                 ..ServerConfig::default()
             },

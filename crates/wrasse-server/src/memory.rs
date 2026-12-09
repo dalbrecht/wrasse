@@ -15,7 +15,8 @@ use std::task::{Context, Poll, Waker};
 use jiff::Timestamp;
 
 use crate::model::{AttachmentRecord, ColonyRecord, ReportQuery, ReportRecord, TesterRecord};
-use crate::ports::{Blob, BlobStore, Clock, Insert, MetaStore, StoreError};
+use crate::ports::{Blob, BlobStore, Clock, IdSource, Insert, MetaStore, StoreError};
+use crate::status::ReportStatus;
 
 /// Runs a future to completion on the calling thread. Meant for the in-memory stores, whose
 /// futures are ready at once; a future that waits on real I/O would spin here, so hosts use
@@ -51,6 +52,34 @@ impl FixedClock {
 impl Clock for FixedClock {
     fn now(&self) -> Timestamp {
         self.0.get()
+    }
+}
+
+/// Ids and tokens counted up from 1 (`col_1`, `token-1`), so tests can predict them.
+#[derive(Debug, Default)]
+pub struct SequentialIds(Cell<u32>);
+
+impl SequentialIds {
+    /// A counter at 0.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn next(&self) -> u32 {
+        let next = self.0.get() + 1;
+        self.0.set(next);
+        next
+    }
+}
+
+impl IdSource for SequentialIds {
+    fn new_id(&self, prefix: &str) -> String {
+        format!("{prefix}{}", self.next())
+    }
+
+    fn new_token(&self) -> String {
+        format!("token-{}", self.next())
     }
 }
 
@@ -188,13 +217,24 @@ impl MetaStore for MemoryMetaStore {
         })
     }
 
-    async fn delete_report(&self, id: &str) -> Result<bool, StoreError> {
+    async fn delete_report_if_current(
+        &self,
+        id: &str,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError> {
         self.check()?;
         let mut state = self.state.borrow_mut();
-        state
-            .attachments
-            .retain(|(report_id, _), _| report_id != id);
-        Ok(state.reports.remove(id).is_some())
+        let is_current = state
+            .reports
+            .get(id)
+            .is_some_and(|stored| stored.updated_at == seen_updated_at);
+        if is_current {
+            state.reports.remove(id);
+            state
+                .attachments
+                .retain(|(report_id, _), _| report_id != id);
+        }
+        Ok(is_current)
     }
 
     async fn attachments(&self, report_id: &str) -> Result<Vec<AttachmentRecord>, StoreError> {
@@ -271,6 +311,49 @@ impl MetaStore for MemoryMetaStore {
         Ok(())
     }
 
+    async fn reports_received_before(
+        &self,
+        status: ReportStatus,
+        before: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<ReportRecord>, StoreError> {
+        self.check()?;
+        let mut rows: Vec<ReportRecord> = self
+            .state
+            .borrow()
+            .reports
+            .values()
+            .filter(|report| report.status == status && report.received_at < before)
+            .cloned()
+            .collect();
+        rows.sort_by_key(|report| report.received_at);
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    async fn tombstones_reduced_before(
+        &self,
+        before: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<ReportRecord>, StoreError> {
+        self.check()?;
+        let mut rows: Vec<ReportRecord> = self
+            .state
+            .borrow()
+            .reports
+            .values()
+            .filter(|report| {
+                report
+                    .reduced_at
+                    .is_some_and(|reduced_at| reduced_at < before)
+            })
+            .cloned()
+            .collect();
+        rows.sort_by_key(|report| report.reduced_at);
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
     async fn insert_colony(&self, colony: &ColonyRecord) -> Result<(), StoreError> {
         self.check()?;
         let mut state = self.state.borrow_mut();
@@ -287,6 +370,21 @@ impl MetaStore for MemoryMetaStore {
     async fn colony(&self, id: &str) -> Result<Option<ColonyRecord>, StoreError> {
         self.check()?;
         Ok(self.state.borrow().colonies.get(id).cloned())
+    }
+
+    async fn list_colonies(&self, app_id: Option<&str>) -> Result<Vec<ColonyRecord>, StoreError> {
+        self.check()?;
+        let mut colonies: Vec<ColonyRecord> = self
+            .state
+            .borrow()
+            .colonies
+            .values()
+            .filter(|colony| app_id.is_none_or(|app_id| colony.app_id == app_id))
+            .cloned()
+            .collect();
+        colonies
+            .sort_by(|left, right| (left.created_at, &left.id).cmp(&(right.created_at, &right.id)));
+        Ok(colonies)
     }
 
     async fn replace_colony(&self, colony: &ColonyRecord) -> Result<bool, StoreError> {
@@ -316,6 +414,23 @@ impl MetaStore for MemoryMetaStore {
                 true
             }
             _ => false,
+        })
+    }
+
+    async fn tester(&self, id: &str) -> Result<Option<TesterRecord>, StoreError> {
+        self.check()?;
+        Ok(self.state.borrow().testers.get(id).cloned())
+    }
+
+    async fn replace_tester(&self, tester: &TesterRecord) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.testers.get_mut(&tester.id) {
+            Some(stored) => {
+                *stored = tester.clone();
+                true
+            }
+            None => false,
         })
     }
 
@@ -398,7 +513,6 @@ mod tests {
     use wrasse_core::report::{AttachmentKind, Channel};
 
     use super::*;
-    use crate::status::ReportStatus;
 
     fn at(text: &str) -> Timestamp {
         text.parse().unwrap()
@@ -512,8 +626,12 @@ mod tests {
         let store = MemoryMetaStore::new();
         block_on(store.insert_report(&report("r1"), &[attachment("r1", "att_1")])).unwrap();
         block_on(store.insert_report(&report("r2"), &[attachment("r2", "att_1")])).unwrap();
-        assert!(block_on(store.delete_report("r1")).unwrap());
-        assert!(!block_on(store.delete_report("r1")).unwrap());
+        let seen = report("r1").updated_at;
+        let later = at("2026-12-09T12:00:00Z");
+        assert!(!block_on(store.delete_report_if_current("r1", later)).unwrap());
+        assert_eq!(block_on(store.attachments("r1")).unwrap().len(), 1);
+        assert!(block_on(store.delete_report_if_current("r1", seen)).unwrap());
+        assert!(!block_on(store.delete_report_if_current("r1", seen)).unwrap());
         assert_eq!(block_on(store.attachments("r1")).unwrap(), []);
         assert_eq!(block_on(store.attachments("r2")).unwrap().len(), 1);
     }
@@ -672,6 +790,83 @@ mod tests {
     }
 
     #[test]
+    fn should_count_ids_and_tokens_up_from_one() {
+        let ids = SequentialIds::new();
+        assert_eq!(ids.new_id("col_"), "col_1");
+        assert_eq!(ids.new_token(), "token-2");
+        assert_eq!(ids.new_id("tst_"), "tst_3");
+    }
+
+    #[test]
+    fn should_find_expired_reports_and_tombstones_oldest_first_up_to_the_limit() {
+        let store = MemoryMetaStore::new();
+        for (id, status, received, reduced) in [
+            ("r1", ReportStatus::Uploading, "2026-12-01T03:00:00Z", None),
+            ("r2", ReportStatus::Uploading, "2026-12-01T01:00:00Z", None),
+            ("r3", ReportStatus::Uploading, "2026-12-01T02:00:00Z", None),
+            ("r4", ReportStatus::Uploading, "2026-12-09T10:00:00Z", None),
+            ("r5", ReportStatus::New, "2026-12-01T00:00:00Z", None),
+            (
+                "r6",
+                ReportStatus::Dismissed,
+                "2026-11-01T00:00:00Z",
+                Some("2026-11-02T00:00:00Z"),
+            ),
+            (
+                "r7",
+                ReportStatus::Filed,
+                "2026-11-01T00:00:00Z",
+                Some("2026-11-01T12:00:00Z"),
+            ),
+            (
+                "r8",
+                ReportStatus::Noted,
+                "2026-11-01T00:00:00Z",
+                Some("2026-12-09T00:00:00Z"),
+            ),
+        ] {
+            let mut row = report(id);
+            row.status = status;
+            row.received_at = at(received);
+            row.reduced_at = reduced.map(at);
+            block_on(store.insert_report(&row, &[])).unwrap();
+        }
+        let ids = |rows: Vec<ReportRecord>| rows.into_iter().map(|row| row.id).collect::<Vec<_>>();
+        let cutoff = at("2026-12-08T00:00:00Z");
+        let uploading =
+            block_on(store.reports_received_before(ReportStatus::Uploading, cutoff, 2)).unwrap();
+        assert_eq!(ids(uploading), ["r2", "r3"]);
+        let tombstones = block_on(store.tombstones_reduced_before(cutoff, 10)).unwrap();
+        assert_eq!(ids(tombstones), ["r7", "r6"]);
+        let one = block_on(store.tombstones_reduced_before(cutoff, 1)).unwrap();
+        assert_eq!(ids(one), ["r7"]);
+    }
+
+    #[test]
+    fn should_list_colonies_of_one_app_or_all_oldest_first() {
+        let store = MemoryMetaStore::new();
+        for (id, app_id, created) in [
+            ("col_b", "awayteam", "2026-12-09T11:00:00Z"),
+            ("col_a", "awayteam", "2026-12-09T10:00:00Z"),
+            ("col_c", "other", "2026-12-09T09:00:00Z"),
+        ] {
+            let mut row = colony(id);
+            row.app_id = app_id.to_owned();
+            row.created_at = at(created);
+            block_on(store.insert_colony(&row)).unwrap();
+        }
+        let ids = |rows: Vec<ColonyRecord>| rows.into_iter().map(|row| row.id).collect::<Vec<_>>();
+        assert_eq!(
+            ids(block_on(store.list_colonies(Some("awayteam"))).unwrap()),
+            ["col_a", "col_b"]
+        );
+        assert_eq!(
+            ids(block_on(store.list_colonies(None)).unwrap()),
+            ["col_c", "col_a", "col_b"]
+        );
+    }
+
+    #[test]
     fn should_replace_a_report_only_while_it_is_unreduced_and_unchanged() {
         let store = MemoryMetaStore::new();
         let seen = report("r1");
@@ -688,6 +883,18 @@ mod tests {
     }
 
     #[test]
+    fn should_read_and_replace_a_tester() {
+        let store = MemoryMetaStore::new();
+        let mut stored = tester("tst_1", "aa");
+        assert!(!block_on(store.replace_tester(&stored)).unwrap());
+        block_on(store.insert_tester(&stored)).unwrap();
+        stored.revoked_at = Some(at("2026-12-09T12:00:00Z"));
+        assert!(block_on(store.replace_tester(&stored)).unwrap());
+        assert_eq!(block_on(store.tester("tst_1")).unwrap(), Some(stored));
+        assert_eq!(block_on(store.tester("tst_2")).unwrap(), None);
+    }
+
+    #[test]
     fn should_fail_every_meta_call_while_set_to_fail() {
         let store = MemoryMetaStore::new();
         store.set_failing(true);
@@ -696,7 +903,7 @@ mod tests {
             block_on(store.insert_report(&report("r1"), &[])).map(|_| ()),
             block_on(store.report("r1")).map(|_| ()),
             block_on(store.replace_report(&report("r1"))).map(|_| ()),
-            block_on(store.delete_report("r1")).map(|_| ()),
+            block_on(store.delete_report_if_current("r1", now)).map(|_| ()),
             block_on(store.attachments("r1")).map(|_| ()),
             block_on(store.mark_uploaded("r1", "att_1", now)).map(|_| ()),
             block_on(store.delete_attachments("r1")),
@@ -709,6 +916,11 @@ mod tests {
             block_on(store.replace_colony(&colony("col_1"))).map(|_| ()),
             block_on(store.link_colony_issue("col_1", "https://example.com/1", now)).map(|_| ()),
             block_on(store.replace_report_if_current(&report("r1"), now)).map(|_| ()),
+            block_on(store.reports_received_before(ReportStatus::New, now, 1)).map(|_| ()),
+            block_on(store.tombstones_reduced_before(now, 1)).map(|_| ()),
+            block_on(store.list_colonies(None)).map(|_| ()),
+            block_on(store.tester("tst_1")).map(|_| ()),
+            block_on(store.replace_tester(&tester("tst_1", "aa"))).map(|_| ()),
         ];
         for result in errors {
             let error = result.unwrap_err();

@@ -431,6 +431,25 @@ pub async fn put_attachment(
         server.blobs.put(&attachment.blob_key, blob).await?;
         meta.mark_uploaded(report_id, attachment_id, server.clock.now())
             .await?;
+        // A reduce or an expiry claims the report (as a tombstone) before it deletes blobs, so
+        // a blob written after that delete is caught here: the report reads as reduced or gone,
+        // and this upload removes its own blob rather than leave it with no row to find it by.
+        match meta.report(report_id).await? {
+            Some(current) if !current.status.is_reduced() => {}
+            current => {
+                server
+                    .blobs
+                    .delete(std::slice::from_ref(&attachment.blob_key))
+                    .await?;
+                return Err(match current {
+                    Some(current) => ServerError::Gone {
+                        id: current.id,
+                        status: current.status,
+                    },
+                    None => not_found("report", report_id),
+                });
+            }
+        }
     }
     // Completion is judged on the rows as stored now, after this upload's mark, not on the
     // snapshot read above: two uploads racing on one report each mark before they read, so the

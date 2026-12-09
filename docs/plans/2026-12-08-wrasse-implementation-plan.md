@@ -174,7 +174,7 @@ shells; 11 hardening and the open-source release.
   indexes from the spec). The spec names no indexes, so they follow the server's lookups
   (list pages, rate limit, token, colony, expiries); `crates/wrasse-server/tests/migrations.rs`
   applies the file to a real SQLite and checks constraints and query plans.
-- [ ] **Task 3.2:** `wrasse-server` handlers as pure functions: create report (idempotent on
+- [x] **Task 3.2:** `wrasse-server` handlers as pure functions: create report (idempotent on
   id), put attachment (size cap, last one moves to `new`), list/get/patch, colonies, testers,
   status machine, reduce-and-prune producing tombstones, rate limit decisions, typed errors —
   test: 100% coverage against in-memory `MetaStore`/`BlobStore`. Landed in four PRs: (1) ports,

@@ -12,6 +12,7 @@ use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::model::{AttachmentRecord, ColonyRecord, ReportQuery, ReportRecord, TesterRecord};
+use crate::status::ReportStatus;
 
 /// A store failed. The reason is for the host's log; clients see a generic message.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -39,6 +40,17 @@ pub enum Insert {
 pub trait Clock {
     /// Now, in UTC.
     fn now(&self) -> Timestamp;
+}
+
+/// New ids and tester tokens. Hosts draw both from a cryptographically secure source
+/// (`crypto.getRandomValues` on Workers, the OS generator self-hosted); a token carries at
+/// least 256 random bits.
+pub trait IdSource {
+    /// A new unique id starting with `prefix` (`col_`, `tst_`).
+    fn new_id(&self, prefix: &str) -> String;
+
+    /// A new tester token. It is shown once and stored only as its hash.
+    fn new_token(&self) -> String;
 }
 
 /// Reports, attachments, colonies and testers (D1 on Cloudflare, SQLite self-hosted).
@@ -85,11 +97,18 @@ pub trait MetaStore {
         seen_updated_at: Timestamp,
     ) -> Result<bool, StoreError>;
 
-    /// Deletes a report and its attachment rows. Returns `false` when there was none.
+    /// Deletes a report and its attachment rows, only while the report is still the row a
+    /// request read: its `updated_at` equals `seen_updated_at` (in SQL, `DELETE … WHERE id = ?
+    /// AND updated_at = ?`). Returns `false` when it is gone or another request changed it
+    /// first, so a report an expiry selected is not deleted after it stopped matching.
     ///
     /// # Errors
     /// [`StoreError`] when the store fails.
-    async fn delete_report(&self, id: &str) -> Result<bool, StoreError>;
+    async fn delete_report_if_current(
+        &self,
+        id: &str,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError>;
 
     /// A report's attachment rows, in id order.
     ///
@@ -131,6 +150,28 @@ pub trait MetaStore {
     /// [`StoreError`] when the store fails, including a duplicate id or token hash.
     async fn insert_tester(&self, tester: &TesterRecord) -> Result<(), StoreError>;
 
+    /// Up to `limit` reports in `status` received before `before`, oldest first (the
+    /// uploading and unreduced expiries).
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn reports_received_before(
+        &self,
+        status: ReportStatus,
+        before: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<ReportRecord>, StoreError>;
+
+    /// Up to `limit` tombstones reduced before `before`, oldest first (the tombstone expiry).
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn tombstones_reduced_before(
+        &self,
+        before: Timestamp,
+        limit: usize,
+    ) -> Result<Vec<ReportRecord>, StoreError>;
+
     /// Stores a colony.
     ///
     /// # Errors
@@ -142,6 +183,12 @@ pub trait MetaStore {
     /// # Errors
     /// [`StoreError`] when the store fails.
     async fn colony(&self, id: &str) -> Result<Option<ColonyRecord>, StoreError>;
+
+    /// Every colony, of one app or of all, oldest first.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn list_colonies(&self, app_id: Option<&str>) -> Result<Vec<ColonyRecord>, StoreError>;
 
     /// Overwrites a colony's row. Returns `false` when there is no colony with its id.
     ///
@@ -161,6 +208,18 @@ pub trait MetaStore {
         issue_url: &str,
         at: Timestamp,
     ) -> Result<bool, StoreError>;
+
+    /// One tester, revoked or not.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn tester(&self, id: &str) -> Result<Option<TesterRecord>, StoreError>;
+
+    /// Overwrites a tester's row (revoking). Returns `false` when there is no such tester.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn replace_tester(&self, tester: &TesterRecord) -> Result<bool, StoreError>;
 
     /// The tester whose token hashes to `token_hash`, revoked or not.
     ///

@@ -28,6 +28,28 @@ impl Default for Limits {
     }
 }
 
+/// How long the server keeps what it holds (`[retention]`, ADR 0003).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Retention {
+    /// Days an unreduced (`new` or `triaged`) report is kept (`unreduced_days`).
+    pub unreduced_days: u32,
+    /// Days a tombstone is kept (`tombstone_days`).
+    pub tombstone_days: u32,
+    /// Hours a report may stay `uploading` (`uploading_hours`).
+    pub uploading_hours: u32,
+}
+
+impl Default for Retention {
+    /// The spec's windows: 30 days, 30 days and 24 hours.
+    fn default() -> Self {
+        Self {
+            unreduced_days: 30,
+            tombstone_days: 30,
+            uploading_hours: 24,
+        }
+    }
+}
+
 /// One app the server accepts reports for (`[[apps]]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppConfig {
@@ -61,6 +83,8 @@ impl AppConfig {
 pub struct ServerConfig {
     /// Request limits.
     pub limits: Limits,
+    /// Retention windows.
+    pub retention: Retention,
     /// The apps reports may come from.
     pub apps: Vec<AppConfig>,
     /// The built-in rules plus the `[[redaction]]` rules, compiled once at startup. The server
@@ -87,6 +111,19 @@ mod tests {
         assert_eq!(limits.reports_per_hour, 60);
         assert_eq!(limits.max_attachment_bytes, 20_971_520);
         assert_eq!(limits.max_report_body_bytes, 65_536);
+    }
+
+    #[test]
+    fn should_default_to_the_spec_retention() {
+        let retention = Retention::default();
+        assert_eq!(
+            (
+                retention.unreduced_days,
+                retention.tombstone_days,
+                retention.uploading_hours
+            ),
+            (30, 30, 24)
+        );
     }
 
     #[test]
