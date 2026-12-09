@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | [Wrasse design](specs/2026-12-08-wrasse-design.md) | Spec | live |
 | [Implementation plan](plans/2026-12-08-wrasse-implementation-plan.md) | Plan | historical |
+| [Deploy the Wrasse server on Cloudflare](guides/deploy-cloudflare.md) | Guide | live |
 | [ADR 0001: Pure Rust core under thin native shells](adr/0001-pure-rust-core-under-native-shells.md) | ADR | live |
 | [ADR 0002: One Rust server, Workers first](adr/0002-one-rust-server-behind-ports.md) | ADR | live |
 | [ADR 0003: Prune reports once reduced](adr/0003-prune-reports-once-reduced.md) | ADR | live |
@@ -36,5 +37,6 @@
 | [Task 3.4 part 1: SQL MetaStore](verification/2026-12-09-phase-3-sql-store.md) | Verification | historical |
 | [Task 3.4 part 2: Worker D1 and R2 adapters](verification/2026-12-09-phase-3-worker-stores.md) | Verification | historical |
 | [Task 3.4 part 3: Worker API, auth and Cron](verification/2026-12-09-phase-3-worker-api.md) | Verification | historical |
+| [Task 3.5 example deployment and guide](verification/2026-12-09-phase-3-deploy-guide.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

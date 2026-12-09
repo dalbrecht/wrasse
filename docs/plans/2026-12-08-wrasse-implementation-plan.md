@@ -190,7 +190,7 @@ shells; 11 hardening and the open-source release.
   (ADR 0011), held to the contract on a real SQLite; (2) the Worker's D1 and R2 adapters,
   with the contract run under `wrangler dev`; (3) routing, auth, the Cron Trigger, `/health`
   and the wasm size check.
-- [ ] **Task 3.5:** Example `wrangler.toml` and a deploy guide using placeholder names; the
+- [x] **Task 3.5:** Example `wrangler.toml` and a deploy guide using placeholder names; the
   real deployment goes in the c65 deployment repo.
 
 ### Phase 4: iOS and iPadOS shell (first platform)

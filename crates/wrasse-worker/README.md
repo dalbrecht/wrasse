@@ -37,7 +37,8 @@ pnpm install
 pnpm --filter @wrasse/worker run build   # the contract build, into build/contract
 ```
 
-The example `wrangler.toml` and the deploy guide come with Task 3.5.
+To deploy, start from `wrangler.example.toml` and follow
+[the deploy guide](../../docs/guides/deploy-cloudflare.md).
 
 ## Configuration
 
@@ -71,4 +72,6 @@ code. The message names what to fix.
   - drives the API as a device and a triage tool would;
   - fires the Cron Trigger;
   - checks that the wasm stays under its size budget (1 MiB gzipped).
+
+  `tests/example.test.mjs` runs `wrangler deploy --dry-run` on `wrangler.example.toml`.
 - `make ci-rs` tests the native modules.

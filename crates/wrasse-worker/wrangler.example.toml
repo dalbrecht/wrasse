@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Example deployment of the Wrasse server on Cloudflare (Task 3.5). Copy it into your deployment
+# repository as wrangler.toml and replace every placeholder: the names starting `wrasse-example`,
+# the `example-app` app, the all-zero database id and the commented host. The deploy guide, docs/guides/deploy-cloudflare.md, walks through each
+# step. Secrets never go in this file: set WRASSE_ADMIN_TOKEN with `wrangler secret put`.
+name = "wrasse"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-12-01"
+
+# Builds the Worker from this crate; needs `cargo install --locked worker-build@0.9.0`.
+[build]
+command = "worker-build --release"
+
+# Devices and triage tools reach the server at this host; the bucket is never public.
+# routes = [{ pattern = "<wrasse.example.com>", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wrasse-example-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../migrations"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "wrasse-example-attachments"
+
+# Runs the expiries: stuck uploads, unreduced reports and tombstones (spec: Retention).
+[triggers]
+crons = ["17 * * * *"]
+
+# The server's configuration, with the keys of the spec's wrasse.toml. Only apps is required;
+# every other value below is the default.
+[vars.WRASSE_CONFIG.limits]
+reports_per_hour = 60
+max_attachment_mb = 20
+
+[vars.WRASSE_CONFIG.retention]
+unreduced_days = 30
+tombstone_days = 30
+uploading_hours = 24
+
+[[vars.WRASSE_CONFIG.apps]]
+id = "example-app"
+name = "Example App"
+kinds = ["bug", "idea", "ux", "question"]
+
+[[vars.WRASSE_CONFIG.redaction]]
+name = "email"
+pattern = '[\w.+-]+@[\w-]+\.[\w.]+'
+replace = "[email]"
+
+[observability]
+enabled = true
