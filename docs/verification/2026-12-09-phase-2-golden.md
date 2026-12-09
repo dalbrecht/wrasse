@@ -5,7 +5,8 @@
 - **PR:** see the PR that adds this file
 - **Related:** `docs/plans/2026-12-08-wrasse-implementation-plan.md` (Task 2.5), ADR 0008,
   ADR 0009, `arch-07` (conformance is golden vectors, through the FFI)
-- **Commit verified:** see the PR's evidence table (this container, then the CI runners)
+- **Commit verified:** `2da00bc` (this container, and CI run 48343603259 on every lane); the
+  broken-vector check ran on `d150786` (CI run 48345717535), reverted in the next commit
 
 ## Summary
 
@@ -35,7 +36,8 @@
 |-------|-------|--------|
 | `make golden` | Linux container | pass: Rust 13 of 13, TypeScript 3 of 3, Kotlin 3 of 3; Swift skipped here (no toolchain) |
 | Changed vector (`expected.report.note` keeps `ORD-7` unredacted) | Linux container | Rust, TypeScript and Kotlin each fail on the draft trace; reverted |
-| Changed vector, all four lanes | CI | see the PR's evidence table |
+| All lanes at `2da00bc` | CI run 48343603259 | pass; the Swift replay ran on macOS, 3 of 3 |
+| Changed vector, all four lanes | CI run 48345717535 at `d150786` | each fails only the draft trace: Rust (`Golden vectors`, golden.rs:351), Swift (`Apple`, GoldenTests.swift:91), Kotlin (`Android`, GoldenTest) and TypeScript (`Web packages`, golden.test.ts); reverted |
 | `cargo test -p wrasse-ffi`, `-p wrasse-wasm` | Linux container | pass, including the new prepare test |
 | `make ci-rs` | Linux container | pass; workspace coverage 2433 of 2444 lines, `wrasse-core` 100% |
 | `make ci-js` | Linux container | pass: wasm drift, lint, build, vitest 10 of 10 with 100% coverage |
@@ -50,6 +52,6 @@
   binding.
 - The buffer, redaction and report-schema vectors through the bindings: the facades expose no
   call that takes them on their own. They reach the bindings only inside the draft trace.
-- Swift locally: the Swift harness compiles and runs only on the macOS runner.
+- Swift locally: the Swift harness compiles and runs only on the macOS runner (it did, above).
 - Kotlin's `kotlinx-serialization-json` is outside the dependency-age gate, like every Gradle
   dependency (issue #18); 1.7.3 was released in September 2024.
