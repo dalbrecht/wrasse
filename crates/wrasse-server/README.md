@@ -14,6 +14,9 @@ report status machine and prune-on-reduce run over ports that each host implemen
 - `model`: the rows the server keeps, matching `migrations/0001_init.sql`, and the blob key
   layout.
 - `ports`: `MetaStore`, `BlobStore` (async, not `Send`) and `Clock`.
+- `contract`: `check_meta_store` and `check_blob_store`, the behaviour every store must keep.
+  Each host runs them against its own stores, starting empty; the in-memory stores pass them
+  in this crate's tests.
 - `memory`: in-memory stores and a fixed clock for tests, plus a `block_on` for their
   always-ready futures.
 - `config`: the limits and apps from `wrasse.toml` that the handlers read.

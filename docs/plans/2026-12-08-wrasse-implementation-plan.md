@@ -181,7 +181,7 @@ shells; 11 hardening and the open-source release.
   errors, status machine and in-memory stores (ADR 0010: async ports without `Send`);
   (2) intake: create, put attachment, tester auth, rate limit; (3) admin report routes: list,
   get, attachment, patch with reduce-and-prune; (4) colonies, testers and the expiries.
-- [ ] **Task 3.3:** `MetaStore`/`BlobStore` contract test suite every implementation must
+- [x] **Task 3.3:** `MetaStore`/`BlobStore` contract test suite every implementation must
   pass.
 - [ ] **Task 3.4:** `wrasse-worker` (workers-rs): routing, D1 `MetaStore`, R2 `BlobStore`,
   tester-token and admin-token `AdminAuth`, Cron Trigger for expiries, `/health`, size check of
