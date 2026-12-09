@@ -19,9 +19,12 @@ report status machine and prune-on-reduce run over ports that each host implemen
 - `config`: the limits and apps from `wrasse.toml` that the handlers read.
 - `auth`: tester tokens, stored and looked up only as their SHA-256.
 - `intake`: the device routes, `POST /v1/reports` and `PUT /v1/reports/{id}/attachments/{att_id}`.
+- `admin`: the admin report routes (list, get, attachment, patch) and the `AdminAuth` port
+  with its static-token scheme. A patch that moves a report to `filed`, `noted` or `dismissed`
+  prunes it to a tombstone.
 - `Server`: the ports and configuration that every handler takes.
 
-The admin routes and reduce-and-prune arrive in the following Task 3.2 PRs.
+Colonies, testers and the expiries arrive in the last Task 3.2 PR.
 
 ## Usage
 

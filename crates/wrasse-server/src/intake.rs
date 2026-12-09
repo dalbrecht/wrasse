@@ -14,7 +14,9 @@ use wrasse_core::report::{FeedbackReport, ReportError};
 use crate::Server;
 use crate::config::ServerConfig;
 use crate::error::ServerError;
-use crate::model::{AttachmentRecord, ReportContents, ReportRecord, TesterRecord, blob_key};
+use crate::model::{
+    AttachmentRecord, ReportContents, ReportRecord, TesterRecord, blob_key, next_updated_at,
+};
 use crate::ports::{Blob, BlobStore, Clock, Insert, MetaStore};
 use crate::status::ReportStatus;
 
@@ -396,6 +398,7 @@ pub async fn put_attachment(
         Some(report) if report.tester_id == tester.id => report,
         _ => return Err(not_found("report", report_id)),
     };
+    let seen_updated_at = report.updated_at;
     if report.status != ReportStatus::Uploading {
         return Err(ServerError::Gone {
             id: report.id,
@@ -441,8 +444,18 @@ pub async fn put_attachment(
         .all(|row| row.uploaded_at.is_some());
     if is_complete {
         report.status = ReportStatus::New;
-        report.updated_at = server.clock.now();
-        meta.replace_report(&report).await?;
+        report.updated_at = next_updated_at(seen_updated_at, server.clock.now());
+        // Conditional, so an upload that read the report before another request completed,
+        // reduced or deleted it cannot write its old snapshot back over that change.
+        if !meta
+            .replace_report_if_current(&report, seen_updated_at)
+            .await?
+        {
+            return match meta.report(report_id).await? {
+                Some(current) => Ok(stored(current.status)),
+                None => Err(not_found("report", report_id)),
+            };
+        }
     }
     Ok(stored(report.status))
 }

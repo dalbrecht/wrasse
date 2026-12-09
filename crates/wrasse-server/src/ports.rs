@@ -11,7 +11,7 @@
 use jiff::Timestamp;
 use thiserror::Error;
 
-use crate::model::{AttachmentRecord, ReportRecord, TesterRecord};
+use crate::model::{AttachmentRecord, ColonyRecord, ReportQuery, ReportRecord, TesterRecord};
 
 /// A store failed. The reason is for the host's log; clients see a generic message.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -59,11 +59,31 @@ pub trait MetaStore {
     /// [`StoreError`] when the store fails.
     async fn report(&self, id: &str) -> Result<Option<ReportRecord>, StoreError>;
 
+    /// One page of reports matching `query`, in `(received_at, id)` order, at most
+    /// `query.limit` rows.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn list_reports(&self, query: &ReportQuery) -> Result<Vec<ReportRecord>, StoreError>;
+
     /// Overwrites a report's row. Returns `false` when there is no report with its id.
     ///
     /// # Errors
     /// [`StoreError`] when the store fails.
     async fn replace_report(&self, report: &ReportRecord) -> Result<bool, StoreError>;
+
+    /// Overwrites a report's row only while it is still the row a request read: not reduced,
+    /// and with `updated_at` equal to `seen_updated_at` (in SQL, `UPDATE … WHERE id = ? AND
+    /// updated_at = ? AND reduced_at IS NULL`). Returns `false` when the row is gone or another
+    /// request changed it first, so a stale write can never bring back a tombstone's contents.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn replace_report_if_current(
+        &self,
+        report: &ReportRecord,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError>;
 
     /// Deletes a report and its attachment rows. Returns `false` when there was none.
     ///
@@ -110,6 +130,37 @@ pub trait MetaStore {
     /// # Errors
     /// [`StoreError`] when the store fails, including a duplicate id or token hash.
     async fn insert_tester(&self, tester: &TesterRecord) -> Result<(), StoreError>;
+
+    /// Stores a colony.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails, including a duplicate id.
+    async fn insert_colony(&self, colony: &ColonyRecord) -> Result<(), StoreError>;
+
+    /// One colony.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn colony(&self, id: &str) -> Result<Option<ColonyRecord>, StoreError>;
+
+    /// Overwrites a colony's row. Returns `false` when there is no colony with its id.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn replace_colony(&self, colony: &ColonyRecord) -> Result<bool, StoreError>;
+
+    /// Sets a colony's issue link only while it has none (in SQL, `UPDATE … WHERE id = ? AND
+    /// issue_url IS NULL`), so two reports filed into one colony at once cannot replace the
+    /// first link. Returns `false` when the colony is gone or already linked.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn link_colony_issue(
+        &self,
+        id: &str,
+        issue_url: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError>;
 
     /// The tester whose token hashes to `token_hash`, revoked or not.
     ///

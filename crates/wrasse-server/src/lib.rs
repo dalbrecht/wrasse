@@ -4,9 +4,12 @@
 //! that every host (the Cloudflare Worker first) shares one implementation (ADR 0002).
 #![deny(missing_docs)]
 
+pub mod admin;
 pub mod auth;
 pub mod config;
 pub mod error;
+#[cfg(test)]
+mod fixture;
 pub mod intake;
 pub mod memory;
 pub mod model;

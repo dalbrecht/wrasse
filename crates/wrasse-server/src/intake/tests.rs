@@ -1,111 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The device routes against the in-memory stores.
 
-use jiff::Timestamp;
 use serde_json::Value;
 use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::Os;
 
 use super::*;
-use crate::auth::hash_token;
-use crate::config::{AppConfig, Limits};
-use crate::memory::{FixedClock, MemoryBlobStore, MemoryMetaStore, block_on};
-
-const REPORT_ID: &str = "01JF3K8Z9Q4V7M2N5P6R8T0W1X";
-const TESTER_ID: &str = "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y";
-const NOW: &str = "2026-12-09T10:01:00Z";
-
-fn at(text: &str) -> Timestamp {
-    text.parse().unwrap()
-}
-
-struct Fixture {
-    meta: MemoryMetaStore,
-    blobs: MemoryBlobStore,
-    clock: FixedClock,
-    config: ServerConfig,
-    tester: TesterRecord,
-}
-
-impl Fixture {
-    fn new() -> Self {
-        let tester = tester(TESTER_ID, "awayteam");
-        let meta = MemoryMetaStore::new();
-        block_on(meta.insert_tester(&tester)).unwrap();
-        Self {
-            meta,
-            blobs: MemoryBlobStore::new(),
-            clock: FixedClock::new(at(NOW)),
-            config: ServerConfig {
-                limits: Limits::default(),
-                apps: vec![AppConfig::with_default_kinds("awayteam")],
-                ..ServerConfig::default()
-            },
-            tester,
-        }
-    }
-
-    fn server(&self) -> Server<'_, MemoryMetaStore, MemoryBlobStore, FixedClock> {
-        Server {
-            meta: &self.meta,
-            blobs: &self.blobs,
-            clock: &self.clock,
-            config: &self.config,
-        }
-    }
-
-    fn create(&self, body: &Value) -> Result<CreatedReport, ServerError> {
-        block_on(create_report(
-            &self.server(),
-            &self.tester,
-            body.to_string().as_bytes(),
-        ))
-    }
-
-    fn put(&self, attachment_id: &str, bytes: &[u8]) -> Result<StoredAttachment, ServerError> {
-        block_on(put_attachment(
-            &self.server(),
-            &self.tester,
-            REPORT_ID,
-            attachment_id,
-            bytes.to_vec(),
-        ))
-    }
-
-    fn stored(&self) -> ReportRecord {
-        block_on(self.meta.report(REPORT_ID)).unwrap().unwrap()
-    }
-}
-
-fn tester(id: &str, app_id: &str) -> TesterRecord {
-    TesterRecord {
-        id: id.to_owned(),
-        app_id: app_id.to_owned(),
-        name: "Robin".into(),
-        token_hash: hash_token(id),
-        created_at: at("2026-12-09T09:00:00Z"),
-        revoked_at: None,
-    }
-}
-
-/// The spec example, with attachment sizes small enough to send in a test.
-fn report_body() -> Value {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../conformance/reports/valid/spec-example.json"
-    );
-    let mut body: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    body["attachments"][0]["bytes"] = 3.into();
-    body["attachments"][1]["bytes"] = 4.into();
-    body
-}
-
-fn report_with_id(id: &str) -> Value {
-    let mut body = report_body();
-    body["id"] = id.into();
-    body["attachments"] = Value::Array(vec![]);
-    body
-}
+use crate::fixture::{Fixture, NOW, REPORT_ID, TESTER_ID, at, report_body, report_with_id, tester};
+use crate::memory::block_on;
 
 #[test]
 fn should_create_an_uploading_report_with_an_upload_path_per_attachment() {
@@ -533,4 +435,30 @@ fn should_refuse_a_report_that_redaction_grows_a_field_past_its_limit() {
         (400, "invalid_report", Some("note"))
     );
     assert_eq!(block_on(fixture.meta.report(REPORT_ID)).unwrap(), None);
+}
+
+#[test]
+fn should_not_write_back_a_report_another_request_completed_or_reduced_meanwhile() {
+    let fixture = Fixture::new();
+    fixture.create(&report_body()).unwrap();
+    fixture.put("att_1", b"png").unwrap();
+    let seen_while_uploading = fixture.stored();
+    fixture.put("att_2", b"logs").unwrap();
+    let mut dismissed = fixture.stored();
+    dismissed.status = ReportStatus::Dismissed;
+    dismissed.contents = None;
+    dismissed.reduced_at = Some(at(NOW));
+    block_on(fixture.meta.replace_report(&dismissed)).unwrap();
+    // This upload read the report while it was uploading; by its write it was dismissed.
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_while_uploading.clone())]);
+    let answer = fixture.put("att_2", b"logs").unwrap();
+    assert_eq!(answer.status, ReportStatus::Dismissed);
+    assert_eq!(fixture.stored(), dismissed);
+    // And when it was deleted outright, the upload says so.
+    fixture
+        .meta
+        .script_report_reads(vec![Some(seen_while_uploading), None]);
+    assert_eq!(fixture.put("att_2", b"logs").unwrap_err().status(), 404);
 }

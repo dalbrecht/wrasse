@@ -7,14 +7,14 @@
 #![allow(clippy::unused_async_trait_impl)]
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
 
-use crate::model::{AttachmentRecord, ReportRecord, TesterRecord};
+use crate::model::{AttachmentRecord, ColonyRecord, ReportQuery, ReportRecord, TesterRecord};
 use crate::ports::{Blob, BlobStore, Clock, Insert, MetaStore, StoreError};
 
 /// Runs a future to completion on the calling thread. Meant for the in-memory stores, whose
@@ -60,6 +60,7 @@ struct MetaState {
     // Keyed by (report id, attachment id), so a report's rows come out in id order.
     attachments: BTreeMap<(String, String), AttachmentRecord>,
     testers: BTreeMap<String, TesterRecord>,
+    colonies: BTreeMap<String, ColonyRecord>,
 }
 
 /// A `MetaStore` in a map.
@@ -68,6 +69,7 @@ pub struct MemoryMetaStore {
     state: RefCell<MetaState>,
     is_failing: Cell<bool>,
     hidden_report_reads: Cell<u32>,
+    scripted_report_reads: RefCell<VecDeque<Option<ReportRecord>>>,
 }
 
 impl MemoryMetaStore {
@@ -86,6 +88,13 @@ impl MemoryMetaStore {
     /// inserted it just after each read: the way to test a handler's insert race.
     pub fn hide_next_report_reads(&self, count: u32) {
         self.hidden_report_reads.set(count);
+    }
+
+    /// Makes the next calls to `report` answer `answers`, one each, instead of the stored row,
+    /// as if other requests changed or deleted the report around this one's reads: the way to
+    /// test a handler's lost-update guard.
+    pub fn script_report_reads(&self, answers: Vec<Option<ReportRecord>>) {
+        *self.scripted_report_reads.borrow_mut() = answers.into();
     }
 
     fn check(&self) -> Result<(), StoreError> {
@@ -128,7 +137,27 @@ impl MetaStore for MemoryMetaStore {
             self.hidden_report_reads.set(hidden - 1);
             return Ok(None);
         }
+        if let Some(answer) = self.scripted_report_reads.borrow_mut().pop_front() {
+            return Ok(answer);
+        }
         Ok(self.state.borrow().reports.get(id).cloned())
+    }
+
+    async fn list_reports(&self, query: &ReportQuery) -> Result<Vec<ReportRecord>, StoreError> {
+        self.check()?;
+        let mut page: Vec<ReportRecord> = self
+            .state
+            .borrow()
+            .reports
+            .values()
+            .filter(|report| query.matches(report))
+            .cloned()
+            .collect();
+        page.sort_by(|left, right| {
+            (left.received_at, &left.id).cmp(&(right.received_at, &right.id))
+        });
+        page.truncate(query.limit);
+        Ok(page)
     }
 
     async fn replace_report(&self, report: &ReportRecord) -> Result<bool, StoreError> {
@@ -140,6 +169,22 @@ impl MetaStore for MemoryMetaStore {
                 true
             }
             None => false,
+        })
+    }
+
+    async fn replace_report_if_current(
+        &self,
+        report: &ReportRecord,
+        seen_updated_at: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.reports.get_mut(&report.id) {
+            Some(stored) if stored.updated_at == seen_updated_at && stored.reduced_at.is_none() => {
+                *stored = report.clone();
+                true
+            }
+            _ => false,
         })
     }
 
@@ -224,6 +269,54 @@ impl MetaStore for MemoryMetaStore {
         }
         state.testers.insert(tester.id.clone(), tester.clone());
         Ok(())
+    }
+
+    async fn insert_colony(&self, colony: &ColonyRecord) -> Result<(), StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        if state.colonies.contains_key(&colony.id) {
+            return Err(StoreError::Unavailable {
+                store: "meta",
+                reason: format!("colony {} already exists", colony.id),
+            });
+        }
+        state.colonies.insert(colony.id.clone(), colony.clone());
+        Ok(())
+    }
+
+    async fn colony(&self, id: &str) -> Result<Option<ColonyRecord>, StoreError> {
+        self.check()?;
+        Ok(self.state.borrow().colonies.get(id).cloned())
+    }
+
+    async fn replace_colony(&self, colony: &ColonyRecord) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.colonies.get_mut(&colony.id) {
+            Some(stored) => {
+                *stored = colony.clone();
+                true
+            }
+            None => false,
+        })
+    }
+
+    async fn link_colony_issue(
+        &self,
+        id: &str,
+        issue_url: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.colonies.get_mut(id) {
+            Some(stored) if stored.issue_url.is_none() => {
+                stored.issue_url = Some(issue_url.to_owned());
+                stored.updated_at = at;
+                true
+            }
+            _ => false,
+        })
     }
 
     async fn tester_by_token_hash(
@@ -490,6 +583,110 @@ mod tests {
         assert_eq!(block_on(store.tester_by_token_hash("bb")).unwrap(), None);
     }
 
+    fn colony(id: &str) -> ColonyRecord {
+        ColonyRecord {
+            id: id.to_owned(),
+            app_id: "awayteam".into(),
+            title: "Forecast card overlaps tab bar".into(),
+            issue_url: None,
+            created_at: at("2026-12-09T10:00:00Z"),
+            updated_at: at("2026-12-09T10:00:00Z"),
+        }
+    }
+
+    fn query(limit: usize) -> ReportQuery {
+        ReportQuery {
+            status: None,
+            app_id: None,
+            kind: None,
+            build: None,
+            since: None,
+            after: None,
+            limit,
+        }
+    }
+
+    #[test]
+    fn should_list_matching_reports_in_receipt_order_up_to_the_limit() {
+        let store = MemoryMetaStore::new();
+        for (id, received, kind) in [
+            ("r3", "2026-12-09T10:00:00Z", "bug"),
+            ("r1", "2026-12-09T11:00:00Z", "bug"),
+            ("r2", "2026-12-09T10:00:00Z", "bug"),
+            ("r4", "2026-12-09T09:00:00Z", "idea"),
+        ] {
+            let mut row = report(id);
+            row.received_at = at(received);
+            row.kind = kind.to_owned();
+            block_on(store.insert_report(&row, &[])).unwrap();
+        }
+        let ids = |rows: Vec<ReportRecord>| rows.into_iter().map(|row| row.id).collect::<Vec<_>>();
+        assert_eq!(
+            ids(block_on(store.list_reports(&query(10))).unwrap()),
+            ["r4", "r2", "r3", "r1"]
+        );
+        let bugs = ReportQuery {
+            kind: Some("bug".into()),
+            ..query(2)
+        };
+        assert_eq!(
+            ids(block_on(store.list_reports(&bugs)).unwrap()),
+            ["r2", "r3"]
+        );
+        let next = ReportQuery {
+            after: Some((at("2026-12-09T10:00:00Z"), "r3".into())),
+            ..bugs
+        };
+        assert_eq!(ids(block_on(store.list_reports(&next)).unwrap()), ["r1"]);
+    }
+
+    #[test]
+    fn should_insert_read_and_replace_colonies() {
+        let store = MemoryMetaStore::new();
+        let mut stored = colony("col_1");
+        assert!(!block_on(store.replace_colony(&stored)).unwrap());
+        block_on(store.insert_colony(&stored)).unwrap();
+        assert!(block_on(store.insert_colony(&stored)).is_err());
+        stored.issue_url = Some("https://example.com/issues/1".into());
+        assert!(block_on(store.replace_colony(&stored)).unwrap());
+        assert_eq!(block_on(store.colony("col_1")).unwrap(), Some(stored));
+        assert_eq!(block_on(store.colony("col_2")).unwrap(), None);
+    }
+
+    #[test]
+    fn should_link_a_colony_to_an_issue_only_while_it_has_none() {
+        let store = MemoryMetaStore::new();
+        let now = at("2026-12-09T12:00:00Z");
+        let first = "https://example.com/issues/1";
+        assert!(!block_on(store.link_colony_issue("col_1", first, now)).unwrap());
+        block_on(store.insert_colony(&colony("col_1"))).unwrap();
+        assert!(block_on(store.link_colony_issue("col_1", first, now)).unwrap());
+        let later = at("2026-12-09T12:01:00Z");
+        let second = "https://example.com/issues/2";
+        assert!(!block_on(store.link_colony_issue("col_1", second, later)).unwrap());
+        let stored = block_on(store.colony("col_1")).unwrap().unwrap();
+        assert_eq!(
+            (stored.issue_url.as_deref(), stored.updated_at),
+            (Some(first), now)
+        );
+    }
+
+    #[test]
+    fn should_replace_a_report_only_while_it_is_unreduced_and_unchanged() {
+        let store = MemoryMetaStore::new();
+        let seen = report("r1");
+        assert!(!block_on(store.replace_report_if_current(&seen, seen.updated_at)).unwrap());
+        block_on(store.insert_report(&seen, &[])).unwrap();
+        let mut changed = seen.clone();
+        changed.updated_at = at("2026-12-09T12:00:00Z");
+        assert!(block_on(store.replace_report_if_current(&changed, seen.updated_at)).unwrap());
+        assert!(!block_on(store.replace_report_if_current(&seen, seen.updated_at)).unwrap());
+        let mut reduced = changed.clone();
+        reduced.reduced_at = Some(changed.updated_at);
+        block_on(store.replace_report(&reduced)).unwrap();
+        assert!(!block_on(store.replace_report_if_current(&changed, changed.updated_at)).unwrap());
+    }
+
     #[test]
     fn should_fail_every_meta_call_while_set_to_fail() {
         let store = MemoryMetaStore::new();
@@ -506,6 +703,12 @@ mod tests {
             block_on(store.report_times_since("tst_1", now)).map(|_| ()),
             block_on(store.insert_tester(&tester("tst_1", "aa"))),
             block_on(store.tester_by_token_hash("aa")).map(|_| ()),
+            block_on(store.list_reports(&query(1))).map(|_| ()),
+            block_on(store.insert_colony(&colony("col_1"))),
+            block_on(store.colony("col_1")).map(|_| ()),
+            block_on(store.replace_colony(&colony("col_1"))).map(|_| ()),
+            block_on(store.link_colony_issue("col_1", "https://example.com/1", now)).map(|_| ()),
+            block_on(store.replace_report_if_current(&report("r1"), now)).map(|_| ()),
         ];
         for result in errors {
             let error = result.unwrap_err();
