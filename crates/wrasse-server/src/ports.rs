@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The ports every host implements (ADR 0002, ADR 0010): metadata, blobs and the clock.
+//!
+//! The store ports are `async` because D1 and R2 are; their futures are not `Send`, because
+//! the Workers runtime is single-threaded and `workers-rs` futures are not `Send` either.
+
+// The traits are implemented by the hosts in this workspace only, which never need a `Send`
+// bound on the futures (ADR 0010), so the `async fn` form is the intended one.
+#![allow(async_fn_in_trait)]
+
+use jiff::Timestamp;
+use thiserror::Error;
+
+use crate::model::{AttachmentRecord, ReportRecord};
+
+/// A store failed. The reason is for the host's log; clients see a generic message.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum StoreError {
+    /// The store could not be reached or refused the operation.
+    #[error("the {store} store failed: {reason}; retry, and check the host's {store} binding")]
+    Unavailable {
+        /// `meta` or `blob`.
+        store: &'static str,
+        /// The store's own message.
+        reason: String,
+    },
+}
+
+/// The outcome of inserting a report: device retries send the same id again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Insert {
+    /// The report and its attachments were stored.
+    Inserted,
+    /// A report with that id already exists; nothing changed.
+    AlreadyExists,
+}
+
+/// The server's clock (the core never reads one; neither does the server logic).
+pub trait Clock {
+    /// Now, in UTC.
+    fn now(&self) -> Timestamp;
+}
+
+/// Reports, attachments, colonies and testers (D1 on Cloudflare, SQLite self-hosted).
+pub trait MetaStore {
+    /// Stores a report and its attachment rows together, or nothing if the id exists.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn insert_report(
+        &self,
+        report: &ReportRecord,
+        attachments: &[AttachmentRecord],
+    ) -> Result<Insert, StoreError>;
+
+    /// One report, open or tombstone.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn report(&self, id: &str) -> Result<Option<ReportRecord>, StoreError>;
+
+    /// Overwrites a report's row. Returns `false` when there is no report with its id.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn replace_report(&self, report: &ReportRecord) -> Result<bool, StoreError>;
+
+    /// Deletes a report and its attachment rows. Returns `false` when there was none.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn delete_report(&self, id: &str) -> Result<bool, StoreError>;
+
+    /// A report's attachment rows, in id order.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn attachments(&self, report_id: &str) -> Result<Vec<AttachmentRecord>, StoreError>;
+
+    /// Records that an attachment's bytes arrived. Returns `false` when there is no such row.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn mark_uploaded(
+        &self,
+        report_id: &str,
+        attachment_id: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError>;
+
+    /// Deletes a report's attachment rows, keeping the report (pruning to a tombstone).
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn delete_attachments(&self, report_id: &str) -> Result<(), StoreError>;
+}
+
+/// A stored file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blob {
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+    /// Its MIME type.
+    pub mime: String,
+}
+
+/// Attachment bytes (R2 on Cloudflare, a directory or S3 self-hosted). The bucket is private;
+/// files are read only through the server.
+pub trait BlobStore {
+    /// Stores a file, replacing any file at the key.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn put(&self, key: &str, blob: Blob) -> Result<(), StoreError>;
+
+    /// Reads a file.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn get(&self, key: &str) -> Result<Option<Blob>, StoreError>;
+
+    /// Deletes files; keys with no file are skipped.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn delete(&self, keys: &[String]) -> Result<(), StoreError>;
+}

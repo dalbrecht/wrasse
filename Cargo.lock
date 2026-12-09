@@ -1769,7 +1769,12 @@ dependencies = [
 name = "wrasse-server"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wrasse-core",
 ]
 
 [[package]]

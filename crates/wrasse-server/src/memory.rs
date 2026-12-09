@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! In-memory `MetaStore`, `BlobStore` and `Clock`, for tests and as the reference the
+//! contract suite (Task 3.3) holds every host's stores to. Each store can be switched to fail
+//! every call, so callers' store-failure paths can be tested.
+
+// The ports are async because D1 and R2 are; a map never waits, so these bodies have no await.
+#![allow(clippy::unused_async_trait_impl)]
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+
+use jiff::Timestamp;
+
+use crate::model::{AttachmentRecord, ReportRecord};
+use crate::ports::{Blob, BlobStore, Clock, Insert, MetaStore, StoreError};
+
+/// Runs a future to completion on the calling thread. Meant for the in-memory stores, whose
+/// futures are ready at once; a future that waits on real I/O would spin here, so hosts use
+/// their own runtime instead.
+pub fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let mut context = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
+            return output;
+        }
+        std::thread::yield_now();
+    }
+}
+
+/// A clock that reads a settable time.
+#[derive(Debug)]
+pub struct FixedClock(Cell<Timestamp>);
+
+impl FixedClock {
+    /// A clock stopped at `now`.
+    #[must_use]
+    pub fn new(now: Timestamp) -> Self {
+        Self(Cell::new(now))
+    }
+
+    /// Moves the clock to `now`.
+    pub fn set(&self, now: Timestamp) {
+        self.0.set(now);
+    }
+}
+
+impl Clock for FixedClock {
+    fn now(&self) -> Timestamp {
+        self.0.get()
+    }
+}
+
+#[derive(Debug, Default)]
+struct MetaState {
+    reports: BTreeMap<String, ReportRecord>,
+    // Keyed by (report id, attachment id), so a report's rows come out in id order.
+    attachments: BTreeMap<(String, String), AttachmentRecord>,
+}
+
+/// A `MetaStore` in a map.
+#[derive(Debug, Default)]
+pub struct MemoryMetaStore {
+    state: RefCell<MetaState>,
+    is_failing: Cell<bool>,
+}
+
+impl MemoryMetaStore {
+    /// An empty store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Makes every later call fail (`true`) or work again (`false`).
+    pub fn set_failing(&self, is_failing: bool) {
+        self.is_failing.set(is_failing);
+    }
+
+    fn check(&self) -> Result<(), StoreError> {
+        if self.is_failing.get() {
+            Err(StoreError::Unavailable {
+                store: "meta",
+                reason: "the in-memory store was set to fail".to_owned(),
+            })
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl MetaStore for MemoryMetaStore {
+    async fn insert_report(
+        &self,
+        report: &ReportRecord,
+        attachments: &[AttachmentRecord],
+    ) -> Result<Insert, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        if state.reports.contains_key(&report.id) {
+            return Ok(Insert::AlreadyExists);
+        }
+        state.reports.insert(report.id.clone(), report.clone());
+        for attachment in attachments {
+            state.attachments.insert(
+                (attachment.report_id.clone(), attachment.id.clone()),
+                attachment.clone(),
+            );
+        }
+        Ok(Insert::Inserted)
+    }
+
+    async fn report(&self, id: &str) -> Result<Option<ReportRecord>, StoreError> {
+        self.check()?;
+        Ok(self.state.borrow().reports.get(id).cloned())
+    }
+
+    async fn replace_report(&self, report: &ReportRecord) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.reports.get_mut(&report.id) {
+            Some(stored) => {
+                *stored = report.clone();
+                true
+            }
+            None => false,
+        })
+    }
+
+    async fn delete_report(&self, id: &str) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        state
+            .attachments
+            .retain(|(report_id, _), _| report_id != id);
+        Ok(state.reports.remove(id).is_some())
+    }
+
+    async fn attachments(&self, report_id: &str) -> Result<Vec<AttachmentRecord>, StoreError> {
+        self.check()?;
+        Ok(self
+            .state
+            .borrow()
+            .attachments
+            .values()
+            .filter(|attachment| attachment.report_id == report_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn mark_uploaded(
+        &self,
+        report_id: &str,
+        attachment_id: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        let key = (report_id.to_owned(), attachment_id.to_owned());
+        Ok(match state.attachments.get_mut(&key) {
+            Some(attachment) => {
+                attachment.uploaded_at = Some(at);
+                true
+            }
+            None => false,
+        })
+    }
+
+    async fn delete_attachments(&self, report_id: &str) -> Result<(), StoreError> {
+        self.check()?;
+        self.state
+            .borrow_mut()
+            .attachments
+            .retain(|(owner, _), _| owner != report_id);
+        Ok(())
+    }
+}
+
+/// A `BlobStore` in a map.
+#[derive(Debug, Default)]
+pub struct MemoryBlobStore {
+    blobs: RefCell<BTreeMap<String, Blob>>,
+    is_failing: Cell<bool>,
+}
+
+impl MemoryBlobStore {
+    /// An empty store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Makes every later call fail (`true`) or work again (`false`).
+    pub fn set_failing(&self, is_failing: bool) {
+        self.is_failing.set(is_failing);
+    }
+
+    /// Every stored key, in order.
+    #[must_use]
+    pub fn keys(&self) -> Vec<String> {
+        self.blobs.borrow().keys().cloned().collect()
+    }
+
+    fn check(&self) -> Result<(), StoreError> {
+        if self.is_failing.get() {
+            Err(StoreError::Unavailable {
+                store: "blob",
+                reason: "the in-memory store was set to fail".to_owned(),
+            })
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl BlobStore for MemoryBlobStore {
+    async fn put(&self, key: &str, blob: Blob) -> Result<(), StoreError> {
+        self.check()?;
+        self.blobs.borrow_mut().insert(key.to_owned(), blob);
+        Ok(())
+    }
+
+    async fn get(&self, key: &str) -> Result<Option<Blob>, StoreError> {
+        self.check()?;
+        Ok(self.blobs.borrow().get(key).cloned())
+    }
+
+    async fn delete(&self, keys: &[String]) -> Result<(), StoreError> {
+        self.check()?;
+        let mut blobs = self.blobs.borrow_mut();
+        for key in keys {
+            blobs.remove(key);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wrasse_core::report::{AttachmentKind, Channel};
+
+    use super::*;
+    use crate::status::ReportStatus;
+
+    fn at(text: &str) -> Timestamp {
+        text.parse().unwrap()
+    }
+
+    fn report(id: &str) -> ReportRecord {
+        ReportRecord {
+            id: id.to_owned(),
+            app_id: "awayteam".into(),
+            tester_id: "tst_1".into(),
+            status: ReportStatus::Uploading,
+            kind: "bug".into(),
+            severity: None,
+            created_at: at("2026-12-08T23:41:07Z"),
+            received_at: at("2026-12-09T10:01:00Z"),
+            updated_at: at("2026-12-09T10:01:00Z"),
+            reduced_at: None,
+            app_version: "1.4.0".into(),
+            app_build: "212".into(),
+            app_commit: "9f2c1ab".into(),
+            app_channel: Channel::Testflight,
+            contents: None,
+            colony_id: None,
+            issue_url: None,
+        }
+    }
+
+    fn attachment(report_id: &str, id: &str) -> AttachmentRecord {
+        AttachmentRecord {
+            report_id: report_id.to_owned(),
+            id: id.to_owned(),
+            kind: AttachmentKind::Logs,
+            mime: "text/plain".into(),
+            bytes: 4,
+            annotated: false,
+            blob_key: format!("awayteam/2026/12/{report_id}/{id}.txt"),
+            uploaded_at: None,
+        }
+    }
+
+    #[test]
+    fn should_poll_a_future_again_until_it_is_ready() {
+        let mut polls = 0;
+        let output = block_on(std::future::poll_fn(|_| {
+            polls += 1;
+            if polls < 3 {
+                Poll::Pending
+            } else {
+                Poll::Ready(polls)
+            }
+        }));
+        assert_eq!(output, 3);
+    }
+
+    #[test]
+    fn should_read_and_move_the_fixed_clock() {
+        let clock = FixedClock::new(at("2026-12-09T10:00:00Z"));
+        assert_eq!(clock.now(), at("2026-12-09T10:00:00Z"));
+        clock.set(at("2026-12-09T11:00:00Z"));
+        assert_eq!(clock.now(), at("2026-12-09T11:00:00Z"));
+    }
+
+    #[test]
+    fn should_insert_a_report_once_and_keep_the_first_copy() {
+        let store = MemoryMetaStore::new();
+        let first = report("r1");
+        let attachments = [attachment("r1", "att_2"), attachment("r1", "att_1")];
+        assert_eq!(
+            block_on(store.insert_report(&first, &attachments)).unwrap(),
+            Insert::Inserted
+        );
+        let mut retry = first.clone();
+        retry.kind = "idea".into();
+        assert_eq!(
+            block_on(store.insert_report(&retry, &[])).unwrap(),
+            Insert::AlreadyExists
+        );
+        assert_eq!(block_on(store.report("r1")).unwrap(), Some(first));
+        let ids: Vec<_> = block_on(store.attachments("r1"))
+            .unwrap()
+            .into_iter()
+            .map(|row| row.id)
+            .collect();
+        assert_eq!(ids, ["att_1", "att_2"]);
+        assert_eq!(block_on(store.report("r2")).unwrap(), None);
+    }
+
+    #[test]
+    fn should_replace_only_an_existing_report() {
+        let store = MemoryMetaStore::new();
+        let mut stored = report("r1");
+        assert!(!block_on(store.replace_report(&stored)).unwrap());
+        block_on(store.insert_report(&stored, &[])).unwrap();
+        stored.status = ReportStatus::New;
+        assert!(block_on(store.replace_report(&stored)).unwrap());
+        assert_eq!(block_on(store.report("r1")).unwrap(), Some(stored));
+    }
+
+    #[test]
+    fn should_delete_a_report_with_its_attachments_only() {
+        let store = MemoryMetaStore::new();
+        block_on(store.insert_report(&report("r1"), &[attachment("r1", "att_1")])).unwrap();
+        block_on(store.insert_report(&report("r2"), &[attachment("r2", "att_1")])).unwrap();
+        assert!(block_on(store.delete_report("r1")).unwrap());
+        assert!(!block_on(store.delete_report("r1")).unwrap());
+        assert_eq!(block_on(store.attachments("r1")).unwrap(), []);
+        assert_eq!(block_on(store.attachments("r2")).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn should_mark_an_attachment_uploaded_and_delete_a_reports_rows() {
+        let store = MemoryMetaStore::new();
+        block_on(store.insert_report(&report("r1"), &[attachment("r1", "att_1")])).unwrap();
+        block_on(store.insert_report(&report("r2"), &[attachment("r2", "att_1")])).unwrap();
+        let now = at("2026-12-09T10:02:00Z");
+        assert!(block_on(store.mark_uploaded("r1", "att_1", now)).unwrap());
+        assert!(!block_on(store.mark_uploaded("r1", "att_9", now)).unwrap());
+        assert_eq!(
+            block_on(store.attachments("r1")).unwrap()[0].uploaded_at,
+            Some(now)
+        );
+        block_on(store.delete_attachments("r1")).unwrap();
+        assert_eq!(block_on(store.attachments("r1")).unwrap(), []);
+        assert_eq!(block_on(store.attachments("r2")).unwrap().len(), 1);
+        assert!(block_on(store.report("r1")).unwrap().is_some());
+    }
+
+    #[test]
+    fn should_fail_every_meta_call_while_set_to_fail() {
+        let store = MemoryMetaStore::new();
+        store.set_failing(true);
+        let now = at("2026-12-09T10:02:00Z");
+        let errors = [
+            block_on(store.insert_report(&report("r1"), &[])).map(|_| ()),
+            block_on(store.report("r1")).map(|_| ()),
+            block_on(store.replace_report(&report("r1"))).map(|_| ()),
+            block_on(store.delete_report("r1")).map(|_| ()),
+            block_on(store.attachments("r1")).map(|_| ()),
+            block_on(store.mark_uploaded("r1", "att_1", now)).map(|_| ()),
+            block_on(store.delete_attachments("r1")),
+        ];
+        for result in errors {
+            let error = result.unwrap_err();
+            assert!(error.to_string().contains("meta store failed"), "{error}");
+        }
+        store.set_failing(false);
+        assert!(block_on(store.report("r1")).is_ok());
+    }
+
+    #[test]
+    fn should_put_get_and_delete_blobs() {
+        let store = MemoryBlobStore::new();
+        let blob = Blob {
+            bytes: b"png".to_vec(),
+            mime: "image/png".into(),
+        };
+        block_on(store.put("a/1.png", blob.clone())).unwrap();
+        block_on(store.put("a/2.png", blob.clone())).unwrap();
+        assert_eq!(block_on(store.get("a/1.png")).unwrap(), Some(blob));
+        assert_eq!(store.keys(), ["a/1.png", "a/2.png"]);
+        block_on(store.delete(&["a/1.png".into(), "a/9.png".into()])).unwrap();
+        assert_eq!(store.keys(), ["a/2.png"]);
+        assert_eq!(block_on(store.get("a/1.png")).unwrap(), None);
+    }
+
+    #[test]
+    fn should_fail_every_blob_call_while_set_to_fail() {
+        let store = MemoryBlobStore::new();
+        store.set_failing(true);
+        let blob = Blob {
+            bytes: vec![],
+            mime: "text/plain".into(),
+        };
+        let errors = [
+            block_on(store.put("k", blob)),
+            block_on(store.get("k")).map(|_| ()),
+            block_on(store.delete(&["k".into()])),
+        ];
+        for result in errors {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("blob store failed")
+            );
+        }
+        store.set_failing(false);
+        assert!(block_on(store.get("k")).unwrap().is_none());
+    }
+}
