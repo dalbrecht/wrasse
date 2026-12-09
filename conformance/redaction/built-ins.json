@@ -43,6 +43,12 @@
     },
     {"name": "card followed by expiry digits", "input": "paid 4111 1111 1111 1111 12/28 ok", "output": "paid [card] 12/28 ok"},
     {"name": "card after a leading number", "input": "qty 2 5555-5555-5555-4444", "output": "qty 2 [card]"},
+    {"name": "card after a year", "input": "year 2026 4111 1111 1111 1111", "output": "year 2026 [card]"},
+    {"name": "two cards in one run", "input": "cards 4111 1111 1111 1111 5555 5555 5555 4444 done", "output": "cards [card] [card] done"},
+    {"name": "long digit run with no card", "input": "id 1234567890123456789012345678901234567890", "output": "id 1234567890123456789012345678901234567890"},
+    {"name": "prefixed credential names", "input": "refresh_token=opaque-value client_secret=opaque-value db-password: x1", "output": "refresh_token=[secret] client_secret=[secret] db-password: [secret]", "scanner": "trufflehog:ignore"},
+    {"name": "bare json token", "input": "{\"token\":\"abc123\"}", "output": "{\"token\":\"[secret]\"}", "scanner": "trufflehog:ignore"},
+    {"name": "token counts are not secrets", "input": "max_tokens=512 tokenizer: bpe", "output": "max_tokens=512 tokenizer: bpe"},
     {
       "name": "mastercard with dashes",
       "input": "5555-5555-5555-4444",

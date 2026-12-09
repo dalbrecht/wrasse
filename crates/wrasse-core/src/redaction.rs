@@ -143,12 +143,15 @@ fn built_in_rules() -> Vec<BuiltIn> {
             // A quoted value is consumed through its closing quote (escapes included), so a
             // secret with spaces or commas never leaks its tail.
             concat!(
-                r#"(?i)\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd)["']?\s*[:=]\s*)"#,
+                // A prefixed name (`client_secret`, `refresh-token`, `db_password`) is a secret too.
+                r#"(?i)\b([a-z0-9_-]*?(?:api[_-]?key|token|secret|password|passwd)["']?\s*[:=]\s*)"#,
                 r#"("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|["']?[^\s"',;&]+)"#
             ),
             Action::Secret,
         ),
-        (r"\b\d(?:[ -]?\d){12,18}\b", Action::Card),
+        // The whole separated digit run, so a card after a leading number is still found;
+        // `redact_card` picks the card-length spans inside it.
+        (r"\b\d(?:[ -]?\d){12,}\b", Action::Card),
         (
             r"(-?\d{1,3}\.\d+)(\s*,\s*)(-?\d{1,3}\.\d+)",
             Action::Coordinates,
@@ -404,21 +407,45 @@ fn redact_card(candidate: &str) -> String {
     if let Some(begin) = start {
         groups.push((begin, candidate.len()));
     }
+    let mut spans = Vec::new();
+    collect_card_spans(candidate, &groups, &mut spans);
+    spans.sort_unstable();
+    let mut redacted = String::with_capacity(candidate.len());
+    let mut cursor = 0;
+    for (from, to) in spans {
+        redacted.push_str(&candidate[cursor..from]);
+        redacted.push_str("[card]");
+        cursor = to;
+    }
+    redacted.push_str(&candidate[cursor..]);
+    redacted
+}
+
+/// Finds the longest Luhn-passing span of 13 to 19 digits that starts and ends on group
+/// boundaries, then searches the groups on either side of it, so a run holding several cards
+/// redacts each one. Spans stop growing past 19 digits, which keeps a long run linear.
+fn collect_card_spans(candidate: &str, groups: &[(usize, usize)], spans: &mut Vec<(usize, usize)>) {
     let mut best: Option<(usize, usize)> = None;
     for first in 0..groups.len() {
+        let mut digits = 0;
         for last in first..groups.len() {
+            digits += groups[last].1 - groups[last].0;
+            if digits > 19 {
+                break;
+            }
             let (from, to) = (groups[first].0, groups[last].1);
-            let span = &candidate[from..to];
-            let digits = span.bytes().filter(u8::is_ascii_digit).count();
-            let is_longer = best.is_none_or(|(best_from, best_to)| to - from > best_to - best_from);
-            if (13..=19).contains(&digits) && is_longer && passes_luhn(span) {
-                best = Some((from, to));
+            let is_longer = best.is_none_or(|(best_first, best_last)| {
+                to - from > groups[best_last].1 - groups[best_first].0
+            });
+            if digits >= 13 && is_longer && passes_luhn(&candidate[from..to]) {
+                best = Some((first, last));
             }
         }
     }
-    match best {
-        Some((from, to)) => format!("{}[card]{}", &candidate[..from], &candidate[to..]),
-        None => candidate.to_owned(),
+    if let Some((first, last)) = best {
+        spans.push((groups[first].0, groups[last].1));
+        collect_card_spans(candidate, &groups[..first], spans);
+        collect_card_spans(candidate, &groups[last + 1..], spans);
     }
 }
 
