@@ -16,9 +16,14 @@ let draft = try wrasse.beginReport(triggerJson: trigger)
 
 ## Development
 
-On a Mac with the pinned Rust toolchain: `make ci-apple`. It checks the binding for drift,
-builds `libwrasse_ffi.a` for the host, lints with swift-format (the generated binding opts out
-with `swift-format-ignore-file`), builds with warnings as errors and runs the smoke tests.
+On a Mac with Xcode and the pinned Rust toolchain: `make ci-apple`. It checks the binding for
+drift, builds `build/WrasseFFIC.xcframework` (`make xcframework`: iOS devices, the iOS
+simulator on arm64 and x86_64, and macOS on arm64 and x86_64, with `build-info.json` naming the
+host and toolchain that built it), lints with swift-format (the generated binding opts out with
+`swift-format-ignore-file`), builds with warnings as errors, runs the smoke tests on macOS
+against the XCFramework and builds the package for an iOS device and the simulator.
+
+Without `build/WrasseFFIC.xcframework` the package links the host library from
+`cargo build -p wrasse-ffi` instead, which is quicker for a local edit-test loop on a Mac.
 `Sources/WrasseFFI` and `Sources/WrasseFFIC` are generated: change `crates/wrasse-ffi` and run
-`make gen-bindings` instead of editing them. Task 2.3 replaces the host library with an
-XCFramework.
+`make gen-bindings` instead of editing them.

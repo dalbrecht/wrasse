@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// The Kotlin binding over crates/wrasse-ffi. Task 2.2 tests it on the JVM against the host build
-// of the Rust library (`cargo build -p wrasse-ffi`); Task 2.3 packages it as an Android AAR.
+// The Kotlin binding over crates/wrasse-ffi, tested here on the JVM against the host build of the
+// Rust library (`cargo build -p wrasse-ffi`). The separate build in aar/ packages the same
+// sources with the Android libraries (`make aar`), so this one never needs the Android SDK.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.detekt)

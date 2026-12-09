@@ -1,18 +1,27 @@
 // swift-tools-version: 6.0
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// The Swift binding over crates/wrasse-ffi. Task 2.2 links the host build of the Rust static
-// library (`cargo build -p wrasse-ffi`); Task 2.3 replaces it with the XCFramework.
+// The Swift binding over crates/wrasse-ffi. The native library comes from the XCFramework that
+// `make xcframework` builds (iOS devices, the iOS simulator and macOS). Without it, for a quick
+// local loop on a Mac, the package links the host library from `cargo build -p wrasse-ffi`.
 import Foundation
 import PackageDescription
 
+let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let xcframework = "build/WrasseFFIC.xcframework"
+let hasXCFramework = FileManager.default.fileExists(
+    atPath: packageDirectory.appendingPathComponent(xcframework).path
+)
+
 let cargoTarget =
     ProcessInfo.processInfo.environment["CARGO_TARGET_DIR"]
-    ?? URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()
-    .appendingPathComponent("../../target")
-    .standardized
-    .path
-let rustLibrary = "\(cargoTarget)/debug/libwrasse_ffi.a"
+    ?? packageDirectory.appendingPathComponent("../../target").standardized.path
+
+let nativeTarget: Target =
+    hasXCFramework
+    ? .binaryTarget(name: "WrasseFFIC", path: xcframework)
+    : .systemLibrary(name: "WrasseFFIC", path: "Sources/WrasseFFIC")
+let hostLibraryFlags: [LinkerSetting] =
+    hasXCFramework ? [] : [.unsafeFlags(["\(cargoTarget)/debug/libwrasse_ffi.a"])]
 
 let package = Package(
     name: "Wrasse",
@@ -21,12 +30,12 @@ let package = Package(
         .library(name: "WrasseFFI", targets: ["WrasseFFI"])
     ],
     targets: [
-        .systemLibrary(name: "WrasseFFIC", path: "Sources/WrasseFFIC"),
+        nativeTarget,
         .target(
             name: "WrasseFFI",
             dependencies: ["WrasseFFIC"],
             path: "Sources/WrasseFFI",
-            linkerSettings: [.unsafeFlags([rustLibrary])]
+            linkerSettings: hostLibraryFlags
         ),
         .testTarget(
             name: "WrasseFFITests",

@@ -29,3 +29,7 @@ platforms/android/build/
 # SwiftPM (platforms/apple)
 .build/
 .swiftpm/
+# Native build outputs (make xcframework, make aar)
+platforms/apple/build/
+platforms/android/aar/build/
+platforms/android/aar/src/main/jniLibs/

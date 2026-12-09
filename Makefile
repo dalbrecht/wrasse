@@ -31,7 +31,7 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
 .PHONY: gen-schema ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
-	gen-bindings check-bindings coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
+	gen-bindings check-bindings xcframework ios-build aar coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
 ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
 
@@ -87,11 +87,24 @@ ui-generate: ## Format UIJig sources and regenerate the checked-in outputs
 ui-tools: ## Install the pinned UIJig CLIs (requires Go 1.27+)
 	bash scripts/uijig.sh install
 
-ci-apple: ## Swift package: binding drift, swift-format, warnings-as-errors build, tests (macOS)
-	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && cargo build -p wrasse-ffi && swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple)
+ci-apple: ## Swift package: binding drift, XCFramework, swift-format, warnings-as-errors, tests, iOS builds (macOS)
+	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && $(MAKE) xcframework && swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple && $(MAKE) ios-build)
 
-ci-android: ## Kotlin binding: drift, ktlint, detekt, JVM tests against the host library
-	$(call run_when_exists,platforms/android/build.gradle.kts,ci-android,Phase 2 Task 2.2,$(MAKE) check-bindings && cargo build -p wrasse-ffi && cd platforms/android && ./gradlew --no-daemon ktlintCheck detekt test)
+xcframework: ## Build platforms/apple/build/WrasseFFIC.xcframework (iOS, iOS simulator, macOS; needs Xcode)
+	./scripts/build-xcframework.sh
+
+ios-build: ## Build the Swift package against the XCFramework for an iOS device and the simulator
+	for platform in "iphoneos arm64-apple-ios17.0" "iphonesimulator arm64-apple-ios17.0-simulator"; do \
+		set -- $$platform; \
+		swift build --package-path platforms/apple --scratch-path platforms/apple/.build/$$1 \
+			--sdk "$$(xcrun --sdk $$1 --show-sdk-path)" --triple $$2 -Xswiftc -warnings-as-errors || exit 1; \
+	done
+
+ci-android: ## Kotlin binding: drift, ktlint, detekt, JVM tests against the host library, then the AAR
+	$(call run_when_exists,platforms/android/build.gradle.kts,ci-android,Phase 2 Task 2.2,$(MAKE) check-bindings && cargo build -p wrasse-ffi && (cd platforms/android && ./gradlew --no-daemon ktlintCheck detekt test) && $(MAKE) aar)
+
+aar: ## Build the Android AAR (arm64-v8a, armeabi-v7a, x86_64; needs ANDROID_HOME and ANDROID_NDK_HOME)
+	./scripts/build-aar.sh
 
 ci-windows: ## WinUI package tests and binding drift (Windows runner)
 	$(call run_when_exists,platforms/windows,ci-windows,Phase 10 Task 10.1,dotnet test platforms/windows)

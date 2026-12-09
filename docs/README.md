@@ -21,5 +21,6 @@
 | [Task 1.5 queue verification](verification/2026-12-09-phase-1-queue.md) | Verification | historical |
 | [Task 2.1 runtime verification](verification/2026-12-09-phase-2-runtime.md) | Verification | historical |
 | [Task 2.2 UniFFI bindings verification](verification/2026-12-09-phase-2-ffi.md) | Verification | historical |
+| [Task 2.3 XCFramework and AAR verification](verification/2026-12-09-phase-2-native-packages.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

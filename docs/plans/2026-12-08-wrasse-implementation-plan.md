@@ -157,7 +157,7 @@ shells; 11 hardening and the open-source release.
   `platforms/android/src/main/kotlin/dev/wrasse/ffi/*.kt`; cold-rebuild drift gate with
   auto-fix (bot commit on the `regen` label, else patch plus apply command) — test: export
   smoke test per symbol from Swift and Kotlin.
-- [ ] **Task 2.3:** XCFramework build (iOS device, iOS simulator, macOS) and Android AAR via
+- [x] **Task 2.3:** XCFramework build (iOS device, iOS simulator, macOS) and Android AAR via
   `cargo-ndk` (arm64-v8a, armeabi-v7a, x86_64); host triple recorded beside each binding.
 - [ ] **Task 2.4:** `wrasse-wasm` + `packages/web` wrapper (wasm-pack pinned,
   `--remove-producers-section`, path remapping) — test: vitest loads the package.
