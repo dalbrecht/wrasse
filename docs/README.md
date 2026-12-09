@@ -10,6 +10,7 @@
 | [ADR 0004: Sinks run on the triage side](adr/0004-sinks-run-on-the-triage-side.md) | ADR | live |
 | [ADR 0005: UIJig for the default form](adr/0005-uijig-for-the-default-form.md) | ADR | live (amended by 0006) |
 | [ADR 0006: Extend reef-ui and theme at runtime](adr/0006-extend-reef-ui-and-theme-at-runtime.md) | ADR | live |
+| [ADR 0007: Blocking ureq transport with rustls and ring](adr/0007-blocking-ureq-transport-with-ring.md) | ADR | live |
 | [Phase 0 verification](verification/2026-12-09-phase-0-foundation.md) | Verification | historical |
 | [Task 1.1 report schema verification](verification/2026-12-09-phase-1-report-schema.md) | Verification | historical |
 | [Task 1.2 redaction verification](verification/2026-12-09-phase-1-redaction.md) | Verification | historical |
@@ -17,5 +18,6 @@
 | [Task 1.6 config verification](verification/2026-12-09-phase-1-config.md) | Verification | historical |
 | [Task 1.4 drafts verification](verification/2026-12-09-phase-1-drafts.md) | Verification | historical |
 | [Task 1.5 queue verification](verification/2026-12-09-phase-1-queue.md) | Verification | historical |
+| [Task 2.1 runtime verification](verification/2026-12-09-phase-2-runtime.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

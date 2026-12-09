@@ -172,7 +172,7 @@ under `/v1`, JSON, typed errors `{ "error": { "code", "message" } }`.
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/v1/reports` | tester | Create from `FeedbackReport`; `201` with an upload path per attachment; the same `id` again returns `200` and changes nothing |
-| PUT | `/v1/reports/{id}/attachments/{att_id}` | tester | Raw bytes to blob storage, at most 20 MB; the last one moves the report from `uploading` to `new` |
+| PUT | `/v1/reports/{id}/attachments/{att_id}` | tester | Raw bytes to blob storage, at most 20 MB; the last one moves the report from `uploading` to `new`; the same attachment again returns `200`, and `410` means the report is already complete or reduced |
 | GET | `/v1/reports` | admin | Filters `status`, `app`, `kind`, `since`, `build`; `cursor`, `limit` ≤ 100 |
 | GET | `/v1/reports/{id}` | admin | One report with attachment metadata |
 | GET | `/v1/attachments/{att_id}` | admin | Streams the file |
