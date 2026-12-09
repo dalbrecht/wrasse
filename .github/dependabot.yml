@@ -1,0 +1,110 @@
+# Grouped Dependabot updates (sec-01 §5), from the coding-standards template.
+# Lockstep partners share a group; every bot PR still passes the 72-hour dependency age gate.
+# Swift (platforms/apple) and Gradle (platforms/android) join when those packages land.
+version: 2
+updates:
+  # --- npm / pnpm / yarn -----------------------------------------------------
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    open-pull-requests-limit: 5
+    groups:
+      # Lockstep partners first: a more specific group wins, so when partners
+      # have updates they land in one PR, majors included. A group BATCHES; it
+      # does not force partners to move together — Dependabot still opens the
+      # group PR when only one partner has an update. The invariant itself
+      # ("these versions match") is a CI assertion on the lockfile (arch-07 §3
+      # lockstep pins), which this grouping makes easy to keep green.
+      typescript-eslint:
+        patterns:
+          - "@typescript-eslint/*"
+          - "typescript-eslint"
+      eslint:
+        patterns:
+          - "eslint"
+          - "@eslint/*"
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      # Everything else: one PR for minor + patch, majors stay individual.
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      # Security updates travel in their own group so they can be merged
+      # ahead of the weekly batch.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # --- Cargo ------------------------------------------------------------------
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+    open-pull-requests-limit: 5
+    groups:
+      uniffi:
+        patterns:
+          - "uniffi"
+          - "uniffi_*"
+      wasm-bindgen:
+        patterns:
+          - "wasm-bindgen"
+          - "wasm-bindgen-*"
+          - "js-sys"
+          - "web-sys"
+      serde:
+        patterns:
+          - "serde"
+          - "serde_*"
+      cargo-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # --- GitHub Actions ---------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for every action bump, majors included: pinned SHAs change on
+      # every release and a major for an action is rarely a breaking change.
+      github-actions:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+          - "major"
+      # Security updates are a separate update class — a group covers one
+      # class only — so without this a vulnerable action lands as its own PR.
+      # Catch-all, like the npm and Cargo security groups.
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Other ecosystems (pip, bundler, gradle, swift, pub, gomod, mix, …) follow
+  # the same shape: a `groups:` entry with at least a minor+patch batch, plus a
+  # pattern group for each lockstep set the project depends on.

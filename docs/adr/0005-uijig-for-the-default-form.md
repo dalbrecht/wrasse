@@ -1,6 +1,6 @@
 # ADR 0005: Record and theme the default form with the UIJig tools
 
-- **Status:** Accepted
+- **Status:** Accepted; token ownership and host theming amended by ADR 0006
 - **Date:** 2026-12-08
 - **Related:** `docs/specs/2026-12-08-wrasse-design.md` (Platform shells), ADR 0001, `arch-11`
 - **Supersedes:** —

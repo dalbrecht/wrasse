@@ -42,11 +42,11 @@ conformance/          golden vectors (JSON) + schema; replayed by every binding
 platforms/
   apple/              Swift package `WrasseKit` (iOS, iPadOS, macOS) + generated UniFFI Swift
   android/            Kotlin library `dev.wrasse:wrasse` + generated UniFFI Kotlin
-  windows/            WinUI 3 package `Wrasse.WinUI` (binding per ADR 0006, Phase 10)
+  windows/            WinUI 3 package `Wrasse.WinUI` (binding per ADR 0007, Phase 10)
 packages/
   web/                npm `@wrasse/web`: shell, IndexedDB QueueStore, fetch Transport, wasm
 examples/             one minimal host app per platform, used by CI smoke tests and the docs
-design-system/        Airframe tokens, components, invariants (ADR 0005)
+design-system/        Wrasse-only tokens and components over the pinned reef-ui base (ADR 0005, 0006)
 airframe.yaml, starboard.yaml, gantry.yaml
 docs/flows/           Starboard screens and flows (+ generated/)
 docs/design/          Gantry rulings, primers, comps (+ generated/)
@@ -109,20 +109,20 @@ shells; 11 hardening and the open-source release.
 
 - [x] **Task 0.1:** Repo, licenses (`LICENSE-MIT`, `LICENSE-APACHE`), `.standards` submodule,
   `setup.sh --profiles shared-core,ui-surface --role library`, spec, ADR 0001–0005, this plan.
-- [ ] **Task 0.2:** Cargo workspace with empty crates, `rust-toolchain.toml` (1.99.0, wasm32
+- [x] **Task 0.2:** Cargo workspace with empty crates, `rust-toolchain.toml` (1.99.0, wasm32
   and Apple/Android targets), `[workspace.lints]`, `deny.toml`, `clippy.toml` facade rules —
   test: `make ci-rs` on an empty workspace.
-- [ ] **Task 0.3:** pnpm workspace (`packages/web`), pinned `packageManager`, prettier,
+- [x] **Task 0.3:** pnpm workspace (`packages/web`), pinned `packageManager`, prettier,
   eslint, vitest — test: `make ci-js`.
-- [ ] **Task 0.4:** UIJig: `scripts/uijig.sh` pinning airframe, starboard and gantry by commit
+- [x] **Task 0.4:** UIJig: `scripts/uijig.sh` pinning airframe, starboard and gantry by commit
   (copy Monti's), `airframe.yaml` (platforms web, apple, android, windows),
   `starboard.yaml` (platforms ios, android, windows, mac, web), `gantry.yaml` (airframe and
   fidelity gates), empty `design-system/` and `docs/flows/` — test: `make ci-ui`.
-- [ ] **Task 0.5:** `Makefile` gates (`ci`, `ci-rs`, `ci-js`, `ci-ui`, `ci-apple`,
+- [x] **Task 0.5:** `Makefile` gates (`ci`, `ci-rs`, `ci-js`, `ci-ui`, `ci-apple`,
   `ci-android`, `ci-windows`, `golden`, `lint-standards`, `spdx`), `.github/ci/routing.yml`,
   `ci.yml` with concurrency, timeouts and path scoping; macOS and Windows lanes on PRs that
   touch their paths, all lanes nightly — test: a PR that touches each path runs its lane.
-- [ ] **Task 0.6:** release-please (one version for every crate and package, fan-out per
+- [x] **Task 0.6:** release-please (one version for every crate and package, fan-out per
   `arch-07` §6), dependabot groups, trufflehog, `docs/README.md` index with live/historical
   status, `CONTRIBUTING.md`, `SECURITY.md`.
 
@@ -253,7 +253,7 @@ shells; 11 hardening and the open-source release.
 
 ### Phase 10: Windows shell
 
-- [ ] **Task 10.1:** ADR 0006 choosing the Windows binding: `uniffi-bindgen-cs`, a
+- [ ] **Task 10.1:** ADR 0007 choosing the Windows binding: `uniffi-bindgen-cs`, a
   hand-written C ABI with C# P/Invoke, or (interim only, recorded as such) the web package in
   WebView2. Run the golden vectors through the chosen binding before any UI.
 - [ ] **Task 10.2:** `Wrasse.WinUI`: Ctrl+Shift+F and Help menu, `RenderTargetBitmap`

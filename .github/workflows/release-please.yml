@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Keeps a release PR open from Conventional Commits on main and tags the release when it merges.
+# One version for every crate and package (release-please-config.json extra-files; arch-07 §6).
+# Publishing (crates.io, Swift tag, Maven Central, npm, Worker bundle) is Phase 11, Task 11.3.
+name: release-please
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # Why: a PR opened with GITHUB_TOKEN starts no workflows, so the release PR would never get
+      # the required `ci-gate` check. workflow_dispatch is the one event GITHUB_TOKEN may start.
+      - if: ${{ steps.release.outputs.pr }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$RELEASE_BRANCH"

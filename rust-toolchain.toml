@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Bump together with `rust-version` in Cargo.toml and every CI pin, in one commit.
+# Apple and Android targets are added by their own lanes (`make ci-apple`, `make ci-android`)
+# so that the Linux lanes do not download standard libraries they never link.
+[toolchain]
+channel = "1.99.0"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+targets = ["wasm32-unknown-unknown"]

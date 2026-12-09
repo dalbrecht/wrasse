@@ -1,0 +1,15 @@
+version: 1
+content: docs/flows
+# Screen roots and screenFiles are added per platform as each shell lands (Phases 4, 7-10).
+platforms:
+  ios:
+    formFactors: [phone, tablet]
+  android:
+    formFactors: [phone, tablet]
+  mac:
+    formFactors: [desktop]
+  windows:
+    formFactors: [desktop]
+  web:
+    formFactors: [web-wide, web-narrow]
+areas: [capture]
