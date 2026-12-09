@@ -301,6 +301,24 @@ impl MetaStore for MemoryMetaStore {
         })
     }
 
+    async fn link_colony_issue(
+        &self,
+        id: &str,
+        issue_url: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        Ok(match state.colonies.get_mut(id) {
+            Some(stored) if stored.issue_url.is_none() => {
+                stored.issue_url = Some(issue_url.to_owned());
+                stored.updated_at = at;
+                true
+            }
+            _ => false,
+        })
+    }
+
     async fn tester_by_token_hash(
         &self,
         token_hash: &str,
@@ -636,6 +654,40 @@ mod tests {
     }
 
     #[test]
+    fn should_link_a_colony_to_an_issue_only_while_it_has_none() {
+        let store = MemoryMetaStore::new();
+        let now = at("2026-12-09T12:00:00Z");
+        let first = "https://example.com/issues/1";
+        assert!(!block_on(store.link_colony_issue("col_1", first, now)).unwrap());
+        block_on(store.insert_colony(&colony("col_1"))).unwrap();
+        assert!(block_on(store.link_colony_issue("col_1", first, now)).unwrap());
+        let later = at("2026-12-09T12:01:00Z");
+        let second = "https://example.com/issues/2";
+        assert!(!block_on(store.link_colony_issue("col_1", second, later)).unwrap());
+        let stored = block_on(store.colony("col_1")).unwrap().unwrap();
+        assert_eq!(
+            (stored.issue_url.as_deref(), stored.updated_at),
+            (Some(first), now)
+        );
+    }
+
+    #[test]
+    fn should_replace_a_report_only_while_it_is_unreduced_and_unchanged() {
+        let store = MemoryMetaStore::new();
+        let seen = report("r1");
+        assert!(!block_on(store.replace_report_if_current(&seen, seen.updated_at)).unwrap());
+        block_on(store.insert_report(&seen, &[])).unwrap();
+        let mut changed = seen.clone();
+        changed.updated_at = at("2026-12-09T12:00:00Z");
+        assert!(block_on(store.replace_report_if_current(&changed, seen.updated_at)).unwrap());
+        assert!(!block_on(store.replace_report_if_current(&seen, seen.updated_at)).unwrap());
+        let mut reduced = changed.clone();
+        reduced.reduced_at = Some(changed.updated_at);
+        block_on(store.replace_report(&reduced)).unwrap();
+        assert!(!block_on(store.replace_report_if_current(&changed, changed.updated_at)).unwrap());
+    }
+
+    #[test]
     fn should_fail_every_meta_call_while_set_to_fail() {
         let store = MemoryMetaStore::new();
         store.set_failing(true);
@@ -655,6 +707,8 @@ mod tests {
             block_on(store.insert_colony(&colony("col_1"))),
             block_on(store.colony("col_1")).map(|_| ()),
             block_on(store.replace_colony(&colony("col_1"))).map(|_| ()),
+            block_on(store.link_colony_issue("col_1", "https://example.com/1", now)).map(|_| ()),
+            block_on(store.replace_report_if_current(&report("r1"), now)).map(|_| ()),
         ];
         for result in errors {
             let error = result.unwrap_err();

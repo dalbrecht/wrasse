@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::Server;
 use crate::auth::{bearer_token, hash_token};
 use crate::error::ServerError;
-use crate::model::{AttachmentRecord, ColonyRecord, ReportQuery, ReportRecord};
+use crate::model::{AttachmentRecord, ReportQuery, ReportRecord};
 use crate::ports::{Blob, BlobStore, Clock, MetaStore};
 use crate::status::ReportStatus;
 
@@ -388,9 +388,9 @@ fn check_issue_url(url: &str) -> Result<(), ServerError> {
 }
 
 /// `PATCH /v1/reports/{id}`: groups, links, annotates or moves a report. Moving it to
-/// `filed`, `noted` or `dismissed` reduces it: its blobs are deleted first, then the report
-/// becomes a tombstone and its attachment rows are dropped. Filing needs an issue link, and
-/// sets the colony's link when the colony has none yet.
+/// `filed`, `noted` or `dismissed` reduces it: the report becomes a tombstone first, which
+/// claims the reduction, then its blobs and attachment rows are deleted. Filing needs an issue
+/// link, and sets the colony's link when the colony has none yet.
 ///
 /// # Errors
 /// - [`ServerError::NotFound`] when there is no such report;
@@ -401,12 +401,15 @@ fn check_issue_url(url: &str) -> Result<(), ServerError> {
 /// - [`ServerError::Conflict`] when another request changed the report while this one was
 ///   applied (or [`ServerError::Reduced`] when that request reduced it); nothing is written,
 ///   so the client reads the report again and retries;
-/// - [`ServerError::Store`] when a store fails. A failure after the blobs were deleted leaves
-///   the report as it was, so repeating the request finishes the reduce.
+/// - [`ServerError::Store`] when a store fails. A failure after the tombstone was written
+///   leaves attachment rows behind; any later patch of the report deletes their blobs and
+///   rows before it answers `409 reduced`, so repeating the request finishes the prune.
 ///
-/// The colony is linked before the report is written, because a filed report is a tombstone
-/// that refuses every later patch: a failure after the link can be retried, and the link is
-/// right even if the report write then fails, since the issue already exists.
+/// Nothing is deleted until this request's tombstone write wins, so a patch that loses a race
+/// never destroys the attachments of a report that stays open. The colony is linked before
+/// that write, because a filed report refuses every later patch: a failure there can be
+/// retried, and the link is right even if the report write then loses, since the issue
+/// already exists.
 pub async fn patch_report(
     server: &Server<'_, impl MetaStore, impl BlobStore, impl Clock>,
     report_id: &str,
@@ -416,6 +419,7 @@ pub async fn patch_report(
     let mut report = find_report(meta, report_id).await?;
     let seen_updated_at = report.updated_at;
     if report.status.is_reduced() {
+        prune_attachments(server, report_id).await?;
         return Err(ServerError::Reduced {
             id: report.id,
             status: report.status,
@@ -424,11 +428,10 @@ pub async fn patch_report(
     if let Some(next) = patch.status {
         report.status.check_admin_move(next)?;
     }
-    let mut colony = None;
     if let Some(colony_id) = &patch.colony_id {
         let found = meta.colony(colony_id).await?;
         match found {
-            Some(found) if found.app_id == report.app_id => colony = Some(found),
+            Some(found) if found.app_id == report.app_id => {}
             _ => {
                 return Err(invalid(
                     "colony_id",
@@ -477,14 +480,14 @@ pub async fn patch_report(
         report.status = next;
     }
     if is_reducing {
-        let attachments = meta.attachments(report_id).await?;
-        let keys: Vec<String> = attachments.into_iter().map(|row| row.blob_key).collect();
-        server.blobs.delete(&keys).await?;
         report.contents = None;
         report.reduced_at = Some(now);
     }
-    if report.status == ReportStatus::Filed {
-        link_colony_to_issue(meta, &report, colony, now).await?;
+    if let (ReportStatus::Filed, Some(colony_id), Some(url)) =
+        (report.status, &report.colony_id, &report.issue_url)
+    {
+        // `false` means the colony already has its first link, which stays.
+        meta.link_colony_issue(colony_id, url, now).await?;
     }
     if !meta
         .replace_report_if_current(&report, seen_updated_at)
@@ -493,9 +496,26 @@ pub async fn patch_report(
         return Err(changed_meanwhile(meta, report_id).await);
     }
     if is_reducing {
-        meta.delete_attachments(report_id).await?;
+        prune_attachments(server, report_id).await?;
     }
     Ok(report)
+}
+
+/// Deletes a reduced report's blobs, then its attachment rows. The rows go last because they
+/// are the record of which blobs may still exist: a failure part way leaves them for the next
+/// call to finish.
+async fn prune_attachments(
+    server: &Server<'_, impl MetaStore, impl BlobStore, impl Clock>,
+    report_id: &str,
+) -> Result<(), ServerError> {
+    let attachments = server.meta.attachments(report_id).await?;
+    if attachments.is_empty() {
+        return Ok(());
+    }
+    let keys: Vec<String> = attachments.into_iter().map(|row| row.blob_key).collect();
+    server.blobs.delete(&keys).await?;
+    server.meta.delete_attachments(report_id).await?;
+    Ok(())
 }
 
 /// The error for a patch whose report changed between its read and its write: `404` when the
@@ -509,27 +529,6 @@ async fn changed_meanwhile(meta: &impl MetaStore, report_id: &str) -> ServerErro
         Ok(current) => ServerError::Conflict { id: current.id },
         Err(error) => error,
     }
-}
-
-/// Gives a filed report's colony the report's issue link when the colony has none yet, so
-/// later reports that join the colony become notes on that issue.
-async fn link_colony_to_issue(
-    meta: &impl MetaStore,
-    report: &ReportRecord,
-    loaded: Option<ColonyRecord>,
-    now: Timestamp,
-) -> Result<(), ServerError> {
-    let colony = match (loaded, &report.colony_id) {
-        (Some(colony), _) => Some(colony),
-        (None, Some(colony_id)) => meta.colony(colony_id).await?,
-        (None, None) => None,
-    };
-    if let Some(mut colony) = colony.filter(|colony| colony.issue_url.is_none()) {
-        colony.issue_url.clone_from(&report.issue_url);
-        colony.updated_at = now;
-        meta.replace_colony(&colony).await?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

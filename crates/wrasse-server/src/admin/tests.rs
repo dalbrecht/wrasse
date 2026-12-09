@@ -408,16 +408,25 @@ fn should_refuse_a_bad_patch() {
 }
 
 #[test]
-fn should_leave_the_report_intact_when_the_blob_delete_fails_and_finish_on_retry() {
+fn should_finish_the_prune_on_retry_when_the_blob_delete_fails() {
     let fixture = complete();
     fixture.blobs.set_failing(true);
     let error = patch(&fixture, r#"{"status":"dismissed"}"#).unwrap_err();
     assert_eq!(error.status(), 503);
-    assert_eq!(fixture.stored().status, ReportStatus::New);
-    assert!(fixture.stored().contents.is_some());
+    let stored = fixture.stored();
+    assert_eq!(
+        (stored.status, stored.contents),
+        (ReportStatus::Dismissed, None)
+    );
+    assert_eq!(
+        block_on(fixture.meta.attachments(REPORT_ID)).unwrap().len(),
+        2
+    );
     fixture.blobs.set_failing(false);
-    patch(&fixture, r#"{"status":"dismissed"}"#).unwrap();
+    let error = patch(&fixture, r#"{"status":"dismissed"}"#).unwrap_err();
+    assert_eq!(error.code(), "reduced");
     assert_eq!(fixture.blobs.keys(), Vec::<String>::new());
+    assert_eq!(block_on(fixture.meta.attachments(REPORT_ID)).unwrap(), []);
 }
 
 #[test]
@@ -503,6 +512,12 @@ fn should_link_the_colony_before_the_report_becomes_a_tombstone() {
         Some(ISSUE)
     );
     assert_eq!(fixture.stored().status, ReportStatus::Triaged);
+    // Losing the race must not cost the report that stays open its attachments.
+    assert_eq!(fixture.blobs.keys().len(), 2);
+    assert_eq!(
+        block_on(fixture.meta.attachments(REPORT_ID)).unwrap().len(),
+        2
+    );
     let report = patch(&fixture, &filing).unwrap();
     assert_eq!(report.status, ReportStatus::Filed);
     assert_eq!(fixture.stored(), report);

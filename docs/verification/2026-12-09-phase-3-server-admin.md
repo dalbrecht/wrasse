@@ -31,9 +31,9 @@ This is the third of four PRs for Task 3.2.
     2,048 characters) and `triage_note` (at most 4,000 characters). Unknown fields are
     refused.
   - `filed` needs an issue link.
-  - A move to `filed`, `noted` or `dismissed` reduces the report: its blobs are deleted
-    first, then it becomes a tombstone (`contents` cleared, `reduced_at` set), then its
-    attachment rows are dropped.
+  - A move to `filed`, `noted` or `dismissed` reduces the report: it becomes a tombstone
+    first (`contents` cleared, `reduced_at` set), which claims the reduction, then its blobs
+    are deleted, then its attachment rows. A patch that loses a race deletes nothing.
   - Filing gives the report's colony the issue link if the colony has none yet.
   - A tombstone refuses every change with `409 reduced`.
 - **`ServerError::Reduced`** is new (409).
@@ -46,7 +46,12 @@ This is the third of four PRs for Task 3.2.
   simulates the race in tests.
 - **Colony link first (Codex review on PR #28).** Filing links the colony before the report
   becomes a tombstone, so a store failure there can be retried rather than leaving the colony
-  without the issue for good.
+  without the issue for good. The link goes through the new
+  `MetaStore::link_colony_issue`, which sets it only while the colony has none, so two
+  reports filed into one colony at once keep the first link.
+- **Prune after the claim (Codex review on PR #28).** If deleting blobs or rows fails after
+  the tombstone is written, the attachment rows stay as the record of what is left, and any
+  later patch of the report finishes the prune before it answers `409 reduced`.
 - **Store additions.** `MetaStore` gains `list_reports` and colony reads and writes, and
   `model` gains `ColonyRecord` and `ReportQuery`.
 - **Tests.** The handler tests share `src/fixture.rs` (test-only).
@@ -55,14 +60,14 @@ This is the third of four PRs for Task 3.2.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 82 unit tests and 19 migration tests pass |
-| coverage | `make ci-rs` passes; `wrasse-server` 1768 of 1768 lines |
-| A blob delete that fails during a reduce | the report stays as it was (`new`, contents kept); repeating the patch finishes the reduce |
+| `cargo test -p wrasse-server` | 84 unit tests and 19 migration tests pass |
+| coverage | `make ci-rs` passes; `wrasse-server` 1808 of 1808 lines |
+| A blob delete that fails during a reduce | the report is already a tombstone; repeating the patch deletes the blobs and rows and answers `409 reduced` |
 
 ## Not verified
 
-- Reducing takes three store calls (blob delete, tombstone write, attachment-row delete),
+- Reducing takes three store calls (tombstone write, blob delete, attachment-row delete),
   with no transaction across the blob store and D1. A failure after the tombstone write
-  leaves attachment rows whose blobs are gone. They are harmless, because a tombstone serves
-  no attachments, and the tombstone expiry deletes them with the report (part 4).
+  leaves blobs and rows until the next patch of that report; nothing else sweeps them yet
+  (the expiries in part 4 should).
 - Nothing here filters by the admin's identity; every admin sees every app.

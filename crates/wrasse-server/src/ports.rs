@@ -149,6 +149,19 @@ pub trait MetaStore {
     /// [`StoreError`] when the store fails.
     async fn replace_colony(&self, colony: &ColonyRecord) -> Result<bool, StoreError>;
 
+    /// Sets a colony's issue link only while it has none (in SQL, `UPDATE … WHERE id = ? AND
+    /// issue_url IS NULL`), so two reports filed into one colony at once cannot replace the
+    /// first link. Returns `false` when the colony is gone or already linked.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn link_colony_issue(
+        &self,
+        id: &str,
+        issue_url: &str,
+        at: Timestamp,
+    ) -> Result<bool, StoreError>;
+
     /// The tester whose token hashes to `token_hash`, revoked or not.
     ///
     /// # Errors
