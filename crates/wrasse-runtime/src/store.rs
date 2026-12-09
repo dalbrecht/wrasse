@@ -149,8 +149,11 @@ impl QueueStore for FileQueueStore {
 
     fn remove(&mut self, report_id: &str) -> Result<(), StoreError> {
         let report_id = safe_name(report_id)?;
-        // The entry goes first: a crash before the blobs go leaves an orphan that open() sweeps.
-        remove_file(&self.entry_path(report_id))?;
+        // The entry goes first, durably: a crash before the blobs go leaves an orphan that
+        // open() sweeps, and never an entry whose bytes are gone.
+        let entry = self.entry_path(report_id);
+        remove_file(&entry)?;
+        sync_directory(&entry);
         remove_directory(&self.blob_directory(report_id))
     }
 
