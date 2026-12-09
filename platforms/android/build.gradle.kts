@@ -23,6 +23,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions)
+    testImplementation(libs.kotlinx.serialization.json)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -50,4 +51,9 @@ tasks.test {
     // JNA loads libwrasse_ffi from the Cargo target directory the Makefile builds into.
     val cargoTarget = System.getenv("CARGO_TARGET_DIR") ?: rootDir.resolve("../../target").path
     systemProperty("jna.library.path", file(cargoTarget).resolve("debug").path)
+    // GoldenTest replays the repository's golden vectors. They are a declared input, so a changed
+    // vector reruns the tests instead of reusing an up-to-date result.
+    val conformance = rootDir.resolve("../../conformance").canonicalFile
+    inputs.dir(conformance).withPropertyName("conformance").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("wrasse.conformance", conformance.path)
 }

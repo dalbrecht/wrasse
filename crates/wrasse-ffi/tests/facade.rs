@@ -186,6 +186,40 @@ fn should_keep_the_report_queued_while_the_server_is_unreachable() {
 }
 
 #[test]
+fn should_prepare_the_report_without_queueing_it_or_closing_the_draft() {
+    let directory = tempfile::tempdir().unwrap();
+    let wrasse = Wrasse::new(&config(&closed_endpoint(), directory.path())).unwrap();
+    wrasse.log_line(LogLevel::Info, "loaded trip abc");
+    let draft = wrasse.begin_report(&trigger(REPORT_ID)).unwrap();
+    wrasse
+        .attach(
+            draft,
+            AttachmentType::Screenshot,
+            "image/png",
+            vec![7; 3],
+            Some(true),
+        )
+        .unwrap();
+
+    let prepared = wrasse.prepare(draft, bug("mail ann@example.com")).unwrap();
+
+    assert_eq!(prepared.report_id, REPORT_ID);
+    let report: serde_json::Value = serde_json::from_str(&prepared.report_json).unwrap();
+    assert_eq!(report["id"], REPORT_ID);
+    assert!(!prepared.report_json.contains("ann@example.com"));
+    let ids: Vec<&str> = prepared.attachments.iter().map(|a| a.id.as_str()).collect();
+    assert_eq!(ids, ["att_1", "att_2"]);
+    assert_eq!(prepared.attachments[0].bytes, [7, 7, 7]);
+    assert_eq!(wrasse.queue_len().unwrap(), 0);
+
+    // The draft is still open: submitting it queues the same report.
+    wrasse.submit(draft, bug("mail ann@example.com")).unwrap();
+    assert_eq!(wrasse.queue_len().unwrap(), 1);
+    let error = wrasse.prepare(draft, bug("again")).unwrap_err();
+    assert!(matches!(error, WrasseError::Draft { code, .. } if code == "unknown_draft"));
+}
+
+#[test]
 fn should_name_the_config_field_at_fault() {
     let directory = tempfile::tempdir().unwrap();
     let error = Wrasse::new(&config("ftp://wrasse.example.com", directory.path())).unwrap_err();

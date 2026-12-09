@@ -672,6 +672,16 @@ public protocol WrasseProtocol: AnyObject, Sendable {
     func logLine(level: LogLevel, message: String) 
     
     /**
+     * Builds, redacts and validates the report exactly as [`Wrasse::submit`] would, but neither
+     * queues it nor closes the draft: for a shell that shows the tester what will be sent, and
+     * for the golden vectors, which compare the finished report on every platform.
+     *
+     * # Errors
+     * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow.
+     */
+    func prepare(draft: UInt64, form: ReportForm) throws  -> PreparedReport
+    
+    /**
      * How many reports wait in the offline queue.
      *
      * # Errors
@@ -853,6 +863,25 @@ open func logLine(level: LogLevel, message: String)  {try! rustCall() {
         FfiConverterString.lower(message),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * Builds, redacts and validates the report exactly as [`Wrasse::submit`] would, but neither
+     * queues it nor closes the draft: for a shell that shows the tester what will be sent, and
+     * for the golden vectors, which compare the finished report on every platform.
+     *
+     * # Errors
+     * [`WrasseError::Draft`] for an unknown draft or a form the config does not allow.
+     */
+open func prepare(draft: UInt64, form: ReportForm)throws  -> PreparedReport  {
+    return try  FfiConverterTypePreparedReport_lift(try rustCallWithError(FfiConverterTypeWrasseError_lift) {
+        uniffiCallStatus in
+    uniffi_wrasse_ffi_fn_method_wrasse_prepare(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt64.lower(draft),
+        FfiConverterTypeReportForm_lower(form),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -1115,6 +1144,154 @@ public func FfiConverterTypeFlushResult_lift(_ buf: RustBuffer) throws -> FlushR
 #endif
 @Sendable public func FfiConverterTypeFlushResult_lower(_ value: FlushResult) -> RustBuffer {
     return FfiConverterTypeFlushResult.lower(value)
+}
+
+
+/**
+ * One attachment of a [`PreparedReport`].
+ */
+public struct PreparedAttachment: Equatable, Hashable {
+    /**
+     * The id the report's `attachments[]` uses, such as `att_1`.
+     */
+    public var id: String
+    /**
+     * The bytes that would be uploaded.
+     */
+    public var bytes: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The id the report's `attachments[]` uses, such as `att_1`.
+         */id: String, 
+        /**
+         * The bytes that would be uploaded.
+         */bytes: Data) {
+        self.id = id
+        self.bytes = bytes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PreparedAttachment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePreparedAttachment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreparedAttachment {
+        return
+            try PreparedAttachment(
+                id: FfiConverterString.read(from: &buf), 
+                bytes: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PreparedAttachment, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterData.write(value.bytes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePreparedAttachment_lift(_ buf: RustBuffer) throws -> PreparedAttachment {
+    return try FfiConverterTypePreparedAttachment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypePreparedAttachment_lower(_ value: PreparedAttachment) -> RustBuffer {
+    return FfiConverterTypePreparedAttachment.lower(value)
+}
+
+
+/**
+ * The result of [`Wrasse::prepare`]: the report exactly as [`Wrasse::submit`] would queue it.
+ */
+public struct PreparedReport: Equatable, Hashable {
+    /**
+     * The report's id (the trigger's ULID).
+     */
+    public var reportId: String
+    /**
+     * The redacted, validated report as JSON.
+     */
+    public var reportJson: String
+    /**
+     * Its attachments, in the report's order; the logs come last when the form includes them.
+     */
+    public var attachments: [PreparedAttachment]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The report's id (the trigger's ULID).
+         */reportId: String, 
+        /**
+         * The redacted, validated report as JSON.
+         */reportJson: String, 
+        /**
+         * Its attachments, in the report's order; the logs come last when the form includes them.
+         */attachments: [PreparedAttachment]) {
+        self.reportId = reportId
+        self.reportJson = reportJson
+        self.attachments = attachments
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PreparedReport: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePreparedReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreparedReport {
+        return
+            try PreparedReport(
+                reportId: FfiConverterString.read(from: &buf), 
+                reportJson: FfiConverterString.read(from: &buf), 
+                attachments: FfiConverterSequenceTypePreparedAttachment.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PreparedReport, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.reportId, into: &buf)
+        FfiConverterString.write(value.reportJson, into: &buf)
+        FfiConverterSequenceTypePreparedAttachment.write(value.attachments, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePreparedReport_lift(_ buf: RustBuffer) throws -> PreparedReport {
+    return try FfiConverterTypePreparedReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypePreparedReport_lower(_ value: PreparedReport) -> RustBuffer {
+    return FfiConverterTypePreparedReport.lower(value)
 }
 
 
@@ -1816,6 +1993,31 @@ fileprivate struct FfiConverterSequenceTypeDroppedReport: FfiConverterRustBuffer
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeDroppedReport.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePreparedAttachment: FfiConverterRustBuffer {
+    typealias SwiftType = [PreparedAttachment]
+
+    public static func write(_ value: [PreparedAttachment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePreparedAttachment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PreparedAttachment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PreparedAttachment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePreparedAttachment.read(from: &buf))
         }
         return seq
     }

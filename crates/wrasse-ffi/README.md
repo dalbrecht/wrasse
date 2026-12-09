@@ -12,7 +12,9 @@ wrasse.screenChanged("trip/abc")
 wrasse.logLine(LogLevel.INFO, "loaded trip abc")
 val draft = wrasse.beginReport(triggerJson)     // freezes logs, breadcrumbs and state
 wrasse.attach(draft, AttachmentType.SCREENSHOT, "image/png", png, annotated = true)
-wrasse.submit(draft, ReportForm("bug", Severity.ANNOYING, "Card overlaps", listOf(), true))
+val form = ReportForm("bug", Severity.ANNOYING, "Card overlaps", listOf(), true)
+wrasse.prepare(draft, form)                     // optional: the report as it will be sent
+wrasse.submit(draft, form)
 wrasse.flushQueue(now)                          // blocks on the network: background thread
 ```
 
