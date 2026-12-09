@@ -151,6 +151,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
+          # setup-node v5 caches the `packageManager` (pnpm) by default; this lane runs plain node.
+          package-manager-cache: false
       - run: make ci-standards
 
   # The ONLY required status check: passes when every lane passed or was skipped by routing.
