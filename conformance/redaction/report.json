@@ -1,0 +1,192 @@
+{
+  "description": "Every free-text field of a report, context.state and string feature flags are redacted; ids, versions and enums are not. State values under credential keys (password, api_key, token…) are replaced whatever they contain.",
+  "rules": [
+    {
+      "name": "order",
+      "pattern": "ORD-\\d+",
+      "replace": "[order]"
+    }
+  ],
+  "report": {
+    "schema": 1,
+    "id": "01JF3K8Z9Q4V7M2N5P6R8T0W1X",
+    "created_at": "2026-12-08T23:41:07Z",
+    "kind": "bug",
+    "severity": "annoying",
+    "note": "Crashed after paying with 4111 1111 1111 1111, mail ann@example.com, order ORD-77",
+    "tags": [
+      "ann@example.com"
+    ],
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "9f2c1ab",
+      "channel": "testflight"
+    },
+    "platform": {
+      "os": "ios",
+      "os_version": "26.1",
+      "device": "iPhone17,1",
+      "locale": "en-US",
+      "screen": {
+        "w": 402,
+        "h": 874,
+        "scale": 3.0,
+        "orientation": "landscape"
+      },
+      "theme": "dark"
+    },
+    "context": {
+      "route": "orders/ORD-77",
+      "breadcrumbs": [
+        "home",
+        "orders/ORD-77"
+      ],
+      "state": {
+        "trip_id": "abc",
+        "lat": 37.774929,
+        "lng": -122.419416,
+        "zoom": 12,
+        "auth": {
+          "header": "Bearer abc123"
+        },
+        "recent": [
+          "bob@example.com",
+          3,
+          true,
+          null
+        ],
+        "home": {
+          "latitude": 45,
+          "longitude": 7.5
+        },
+        "password": "hunter2",
+        "session": {
+          "apiKey": "abc123",
+          "token_count": 3
+        },
+        "api_tokens": [
+          "abc",
+          {
+            "refresh": "xyz"
+          },
+          5
+        ]
+      },
+      "feature_flags": {
+        "new_cards": true,
+        "cohort": "ann@example.com"
+      }
+    },
+    "reporter": {
+      "tester_id": "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y"
+    },
+    "attachments": [
+      {
+        "id": "att_1",
+        "type": "screenshot",
+        "mime": "image/png",
+        "bytes": 412880,
+        "annotated": true
+      },
+      {
+        "id": "att_2",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 18220
+      }
+    ]
+  },
+  "redacted": {
+    "schema": 1,
+    "id": "01JF3K8Z9Q4V7M2N5P6R8T0W1X",
+    "created_at": "2026-12-08T23:41:07Z",
+    "kind": "bug",
+    "severity": "annoying",
+    "note": "Crashed after paying with [card], mail [email], order [order]",
+    "tags": [
+      "[email]"
+    ],
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "9f2c1ab",
+      "channel": "testflight"
+    },
+    "platform": {
+      "os": "ios",
+      "os_version": "26.1",
+      "device": "iPhone17,1",
+      "locale": "en-US",
+      "screen": {
+        "w": 402,
+        "h": 874,
+        "scale": 3.0,
+        "orientation": "landscape"
+      },
+      "theme": "dark"
+    },
+    "context": {
+      "route": "orders/[order]",
+      "breadcrumbs": [
+        "home",
+        "orders/[order]"
+      ],
+      "state": {
+        "trip_id": "abc",
+        "lat": 37.77,
+        "lng": -122.42,
+        "zoom": 12,
+        "auth": {
+          "header": "Bearer [token]"
+        },
+        "recent": [
+          "[email]",
+          3,
+          true,
+          null
+        ],
+        "home": {
+          "latitude": 45,
+          "longitude": 7.5
+        },
+        "password": "[secret]",
+        "session": {
+          "apiKey": "[secret]",
+          "token_count": 3
+        },
+        "api_tokens": [
+          "[secret]",
+          {
+            "refresh": "[secret]"
+          },
+          5
+        ]
+      },
+      "feature_flags": {
+        "new_cards": true,
+        "cohort": "[email]"
+      }
+    },
+    "reporter": {
+      "tester_id": "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y"
+    },
+    "attachments": [
+      {
+        "id": "att_1",
+        "type": "screenshot",
+        "mime": "image/png",
+        "bytes": 412880,
+        "annotated": true
+      },
+      {
+        "id": "att_2",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 18220
+      }
+    ]
+  }
+}

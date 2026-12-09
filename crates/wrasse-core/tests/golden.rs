@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::{FeedbackReport, json_schema};
 
 fn conformance(relative: &str) -> PathBuf {
@@ -117,4 +118,57 @@ fn should_agree_with_the_json_schema_on_every_golden_report() {
             "{name}: json_schema_rejects is {expected}, but the JSON Schema disagrees"
         );
     }
+}
+
+fn redaction_vector(name: &str) -> Value {
+    serde_json::from_str(
+        &fs::read_to_string(conformance(&format!("redaction/{name}.json"))).unwrap(),
+    )
+    .unwrap()
+}
+
+fn rules_of(vector: &Value) -> Vec<RedactionRule> {
+    serde_json::from_value(vector["rules"].clone()).unwrap()
+}
+
+#[test]
+fn should_redact_every_golden_text_case() {
+    for file in ["built-ins", "app-rules"] {
+        let vector = redaction_vector(file);
+        let redactor = Redactor::new(&rules_of(&vector)).unwrap();
+        for case in vector["cases"].as_array().unwrap() {
+            let input = case["input"].as_str().unwrap();
+            assert_eq!(
+                redactor.redact_text(input),
+                case["output"].as_str().unwrap(),
+                "{file}: {}",
+                case["name"]
+            );
+        }
+    }
+}
+
+#[test]
+fn should_reject_every_invalid_golden_rule_set() {
+    let vector = redaction_vector("invalid-rules");
+    for case in vector["cases"].as_array().unwrap() {
+        let error =
+            Redactor::new(&rules_of(case)).expect_err(&format!("{} was accepted", case["name"]));
+        assert_eq!(
+            error.code(),
+            case["error"].as_str().unwrap(),
+            "{}: {error}",
+            case["name"]
+        );
+    }
+}
+
+#[test]
+fn should_redact_the_golden_report() {
+    let vector = redaction_vector("report");
+    let redactor = Redactor::new(&rules_of(&vector)).unwrap();
+    let mut report = FeedbackReport::from_json(&vector["report"].to_string()).unwrap();
+    redactor.redact_report(&mut report);
+    let expected = FeedbackReport::from_json(&vector["redacted"].to_string()).unwrap();
+    assert_eq!(report, expected);
 }

@@ -12,5 +12,6 @@
 | [ADR 0006: Extend reef-ui and theme at runtime](adr/0006-extend-reef-ui-and-theme-at-runtime.md) | ADR | live |
 | [Phase 0 verification](verification/2026-12-09-phase-0-foundation.md) | Verification | historical |
 | [Task 1.1 report schema verification](verification/2026-12-09-phase-1-report-schema.md) | Verification | historical |
+| [Task 1.2 redaction verification](verification/2026-12-09-phase-1-redaction.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

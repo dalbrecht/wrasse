@@ -1,0 +1,332 @@
+{
+  "description": "App rule sets the core must reject, with the expected error code.",
+  "cases": [
+    {
+      "name": "unnamed rule",
+      "rules": [
+        {
+          "name": " ",
+          "pattern": "x",
+          "replace": "y"
+        }
+      ],
+      "error": "missing_name"
+    },
+    {
+      "name": "empty pattern",
+      "rules": [
+        {
+          "name": "e",
+          "pattern": "",
+          "replace": "y"
+        }
+      ],
+      "error": "invalid_pattern"
+    },
+    {
+      "name": "does not compile",
+      "rules": [
+        {
+          "name": "open",
+          "pattern": "(abc",
+          "replace": "y"
+        }
+      ],
+      "error": "invalid_pattern"
+    },
+    {
+      "name": "look-around unsupported",
+      "rules": [
+        {
+          "name": "look",
+          "pattern": "(?<=a)b",
+          "replace": "y"
+        }
+      ],
+      "error": "invalid_pattern"
+    },
+    {
+      "name": "matches empty string",
+      "rules": [
+        {
+          "name": "star",
+          "pattern": "a*",
+          "replace": "y"
+        }
+      ],
+      "error": "invalid_pattern"
+    },
+    {
+      "name": "pattern over 1000 characters",
+      "rules": [
+        {
+          "name": "long",
+          "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "replace": "y"
+        }
+      ],
+      "error": "invalid_pattern"
+    },
+    {
+      "name": "more than 50 rules",
+      "rules": [
+        {
+          "name": "r0",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r1",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r2",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r3",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r4",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r5",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r6",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r7",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r8",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r9",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r10",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r11",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r12",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r13",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r14",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r15",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r16",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r17",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r18",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r19",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r20",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r21",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r22",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r23",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r24",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r25",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r26",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r27",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r28",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r29",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r30",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r31",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r32",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r33",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r34",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r35",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r36",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r37",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r38",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r39",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r40",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r41",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r42",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r43",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r44",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r45",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r46",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r47",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r48",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r49",
+          "pattern": "x",
+          "replace": "y"
+        },
+        {
+          "name": "r50",
+          "pattern": "x",
+          "replace": "y"
+        }
+      ],
+      "error": "too_many_rules"
+    }
+  ]
+}
