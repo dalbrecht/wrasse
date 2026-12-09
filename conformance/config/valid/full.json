@@ -1,0 +1,24 @@
+{
+  "endpoint": "https://wrasse.example.com:8443/team-a/",
+  "app": {
+    "id": "awayteam",
+    "version": "1.4.0",
+    "build": "212",
+    "commit": "9f2c1ab",
+    "channel": "testflight"
+  },
+  "queue_dir": "/var/mobile/Containers/Data/wrasse-queue",
+  "tester_token": "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y.s3cr3t",
+  "redaction": [
+    {
+      "name": "order",
+      "pattern": "ORD-\\d+",
+      "replace": "[order]"
+    }
+  ],
+  "kinds": [
+    "bug",
+    "idea",
+    "perf"
+  ]
+}

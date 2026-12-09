@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use wrasse_core::buffers::{Breadcrumbs, Level, LogBuffer};
+use wrasse_core::config::WrasseConfig;
 use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::{FeedbackReport, json_schema};
 
@@ -242,5 +243,49 @@ fn should_replay_every_golden_breadcrumb_case() {
         }
         let expected: Vec<String> = serde_json::from_value(case["expected"].clone()).unwrap();
         assert_eq!(trail.snapshot(), expected, "{}", case["name"]);
+    }
+}
+
+#[test]
+fn should_activate_every_valid_golden_config() {
+    for (name, json) in vectors("config/valid") {
+        let config =
+            WrasseConfig::from_json(&json).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let active = config
+            .activate()
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert!(
+            !active.config.kinds.is_empty(),
+            "{name}: kinds were not filled in"
+        );
+        assert!(!active.allows_kind("not-offered"), "{name}");
+    }
+}
+
+#[test]
+fn should_reject_every_invalid_golden_config_naming_its_field() {
+    for (name, json) in vectors("config/invalid") {
+        let vector: Value = serde_json::from_str(&json).unwrap();
+        let error = WrasseConfig::from_json(&vector["config"].to_string())
+            .and_then(WrasseConfig::activate)
+            .expect_err(&format!("{name} was accepted"));
+        let expected = (
+            vector["error"]["code"].as_str().unwrap(),
+            vector["error"]["field"].as_str(),
+        );
+        assert_eq!((error.code(), error.field()), expected, "{name}: {error}");
+        let message = error.to_string();
+        if let Some(field) = expected.1 {
+            assert!(
+                message.contains(field),
+                "{name}: {message} does not name {field}"
+            );
+        }
+        assert!(
+            ["fix", "shorten", "compare"]
+                .iter()
+                .any(|fix| message.contains(fix)),
+            "{name}: {message} does not say how to fix it"
+        );
     }
 }
