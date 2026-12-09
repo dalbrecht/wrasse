@@ -30,10 +30,18 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 	fi
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
-.PHONY: ci ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
+.PHONY: ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
 	coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
-ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ## Everything CI runs
+ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
+
+# Not a routing lane: CI runs it on every PR as the required dep-age-gate workflow. The report
+# goes to a fresh temporary directory whose two files are removed again on exit.
+DEP_AGE_BASE ?= origin/main
+ci-deps: ## Dependency age gate: no lockfile version younger than 72 h (vs DEP_AGE_BASE)
+	@report="$$(mktemp -d)"; \
+	trap 'rm -f "$$report/offenders.txt" "$$report/offenders.txt.done"; rmdir "$$report"' EXIT; \
+	node scripts/dep-age-check.mjs --max-age-hours 72 --offenders "$$report/offenders.txt" --base "$(DEP_AGE_BASE)"
 
 # Installs a cargo subcommand on demand so `make ci` is identical locally and in CI.
 define ensure_cargo_tool

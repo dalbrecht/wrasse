@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Opens the 24 h / 72 h follow-up issue when a PR merges with an honored dep-age override.
+# Adapted from the coding-standards reference implementation (dep-age-follow-up.yml, sec-01 §5).
+name: dep-age-follow-up
+# pull_request_target runs in the base repository's context with a
+# write-capable token even for a fork PR. That is safe here only because the
+# job checks out nothing and executes nothing from the PR: it reads event
+# metadata and calls the API.
+on:
+  pull_request_target:
+    types: [closed]
+# ci-hygiene: paths-exempt runs once, at merge, only for a labelled PR (see
+# `if:`) — there is nothing to scope by path. Concurrency is keyed on the PR
+# so a re-delivered close event cannot race the first run.
+concurrency:
+  group: dep-age-follow-up-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  follow-up:
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'dep-age-override')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write   # the cross-reference comment on the PR (below)
+    steps:
+      - name: Open the 24 h follow-up (idempotent)
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          MERGED_AT: ${{ github.event.pull_request.merged_at }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Used only for the first durable record; recovery reads that record.
+          APPROVERS: ${{ vars.DEP_AGE_APPROVERS }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APPROVERS=$(printf '%s' "$APPROVERS" | tr -d '[:space:]')
+          marker="dep-age-follow-up-for-pr-$PR"
+          # Freeze the approver BEFORE creating an issue. On recovery, this
+          # bot-authored PR record survives roster rotation; issue bodies and
+          # labels are editable and are never authority for the approver.
+          gh api "repos/$REPO/issues/$PR/comments" --paginate --slurp > pr-comments.json \
+            || { echo "could not read PR comments; refusing to guess"; exit 1; }
+          approver=$(jq -r --arg sha "$HEAD_SHA" '[.[][] | select(.user.login == "github-actions[bot]") | .body
+            | capture("^dep-age-approver: " + $sha + " @(?<a>[A-Za-z0-9-]+)$") | .a] | first // empty' pr-comments.json)
+          if [ -z "$approver" ]; then
+            approver=$(jq -r --arg sha "$HEAD_SHA" --arg list ",$APPROVERS," --arg author "$AUTHOR" --arg merged "$MERGED_AT" \
+              '[.[][] | select((.body | test("^Dep-age approved: " + $sha + "([[:space:]]|$)"))
+                               and (.user.login as $u | ($list | index("," + $u + ",")) != null)
+                               and .user.login != $author and .created_at <= $merged)] | last | .user.login // empty' pr-comments.json)
+            [ -n "$approver" ] || { echo "no pre-merge approval by a listed approver; refusing to guess"; exit 1; }
+            gh pr comment "$PR" --repo "$REPO" --body "dep-age-approver: $HEAD_SHA @$approver"
+          fi
+          # Prefer the immutable PR-side link. Otherwise search up to the same
+          # 1000 issues as the audit, and authenticate candidates using a bot
+          # COMMENT binding this issue to this PR/head/approver. A moved body
+          # marker alone never authenticates an issue, even a bot-created one.
+          existing=$(jq -r --arg a "$approver" '[.[][] | select(.user.login == "github-actions[bot]") | .body
+            | capture("^dep-age-follow-up: #(?<n>[0-9]+) approved-by @" + $a + "$") | .n] | first // empty' pr-comments.json)
+          receipt="dep-age-origin: pr-$PR head-$HEAD_SHA approved-by @$approver"
+          if [ -z "$existing" ]; then
+            candidates=$(gh issue list --repo "$REPO" --state all --limit 1000 \
+              --search "$marker in:body author:app/github-actions" --json number,body \
+              --jq '.[] | .number') \
+              || { echo "could not query follow-ups; rerun this job"; exit 1; }
+            for candidate in $candidates; do
+              authenticated=$(gh api "repos/$REPO/issues/$candidate/comments" --paginate --slurp \
+                | jq -r --arg receipt "$receipt" '[.[][] | select(.user.login == "github-actions[bot]" and .body == $receipt)] | length') \
+                || { echo "could not authenticate candidate; rerun this job"; exit 1; }
+              if [ "$authenticated" -gt 0 ]; then existing="$candidate"; break; fi
+            done
+          fi
+          case "$existing" in *[!0-9]*) echo "unexpected lookup result '$existing'"; exit 1 ;; esac
+          if [ -n "$existing" ]; then
+            issue="$existing"
+            echo "follow-up for #$PR already exists: #$issue (marker $marker); checking its PR-side link"
+          else
+            # Every override line goes into the issue: each bypassed version
+            # gets its own yank/advisory review, not just the first.
+            overrides=$(printf '%s\n' "$BODY" | sed -n 's/^Dep-age override:[[:space:]]*/- /p')
+            count=$(printf '%s\n' "$overrides" | grep -c .)
+            first=$(printf '%s\n' "$overrides" | head -1 | sed 's/^- //; s/[[:space:]].*//')
+            title="dep-age follow-up: $first"; [ "$count" -le 1 ] || title="$title (+$((count - 1)) more)"
+            due=$(date -u -d "$MERGED_AT + 24 hours" +%Y-%m-%dT%H:%M:%SZ)      # GNU date (ubuntu runner)
+            matures=$(date -u -d "$MERGED_AT + 72 hours" +%Y-%m-%dT%H:%M:%SZ)  # same format as the API's timestamps
+            # `gh issue create --label` only applies an existing label; --force makes this idempotent.
+            gh label create dep-age-follow-up --repo "$REPO" --color D93F0B --force \
+              --description "Dependency age-gate override awaiting its follow-up (sec-01 §5)"
+            issue_url=$(gh issue create --repo "$REPO" --label dep-age-follow-up --assignee "$approver" \
+              --title "$title" \
+              --body "$(printf '%s\nApprover: @%s\n\nOverrides honored (review each):\n%s\n\nDue: %s — 24 h review: the approver comments, starting with "Reviewed:", that for each override the advisory still stands and the version shows no yank or new advisory so far.\nMatures: %s — 72 h after merge at %s: confirm no yank or advisory and close, or roll back and close with an approver comment starting "Rolled back:".\nPR: %s\n(The audit recomputes Due/Matures from the PR merge time and takes the approver from the record this workflow froze in its own comment on that PR; editing these lines changes nothing.)\n' "$marker" "$approver" "$overrides" "$due" "$matures" "$MERGED_AT" "$PR_URL")")
+            issue="${issue_url##*/}"
+            # Posted before the PR link so recovery can authenticate the issue.
+            # If creation succeeds but THIS comment fails, do not reuse the
+            # unbound issue: a rerun creates a fresh one. Reconcile that orphan
+            # manually; the audit stays red rather than trusting its marker.
+            gh issue comment "$issue" --repo "$REPO" --body "$receipt"
+          fi
+          # Cross-reference from the PR side, authored by the workflow: the
+          # audit accepts an issue as PR #N's follow-up only when PR #N carries
+          # this bot comment naming it, and takes the approver of record from
+          # it. Triage access cannot edit others' comments, so re-pointing the
+          # issue's marker cannot forge the link and editing the issue cannot
+          # change the approver. The audit matches this exact text —
+          # `dep-age-follow-up: #<issue> approved-by @<login>` — so the two
+          # workflows must agree on it. Posted once: a rerun that finds the
+          # comment already there leaves it alone.
+          link="dep-age-follow-up: #$issue approved-by @$approver"
+          linked=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --slurp \
+            | jq -r --arg n "$issue" '[.[][] | select(.user.login == "github-actions[bot]") | .body
+                                        | capture("^dep-age-follow-up: #" + $n + " approved-by @(?<a>[A-Za-z0-9-]+)$") | .a] | length') \
+            || { echo "could not read PR comments; rerun this job"; exit 1; }
+          [ "$linked" -gt 0 ] || gh pr comment "$PR" --repo "$REPO" --body "$link"
