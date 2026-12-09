@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use wrasse_core::buffers::{Breadcrumbs, Level, LogBuffer};
 use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::{FeedbackReport, json_schema};
 
@@ -171,4 +172,75 @@ fn should_redact_the_golden_report() {
     redactor.redact_report(&mut report);
     let expected = FeedbackReport::from_json(&vector["redacted"].to_string()).unwrap();
     assert_eq!(report, expected);
+}
+
+fn buffer_cases(name: &str) -> Vec<Value> {
+    let path = conformance(&format!("buffers/{name}.json"));
+    let vector: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    vector["cases"].as_array().unwrap().clone()
+}
+
+fn message_of(line: &Value) -> String {
+    if let Some(message) = line["message"].as_str() {
+        return message.to_owned();
+    }
+    let fill = line["fill"].as_str().unwrap();
+    let bytes = usize::try_from(line["bytes"].as_u64().unwrap()).unwrap();
+    fill.repeat(bytes / fill.len())
+}
+
+#[test]
+fn should_replay_every_golden_log_buffer_case() {
+    for case in buffer_cases("logs") {
+        let mut logs = LogBuffer::new();
+        for line in case["push"].as_array().unwrap() {
+            let level: Level = serde_json::from_value(line["level"].clone()).unwrap();
+            for _ in 0..line["repeat"].as_u64().unwrap_or(1) {
+                logs.push(level, &message_of(line));
+            }
+        }
+        let name = &case["name"];
+        let expected = &case["expected"];
+        assert_eq!(
+            logs.len() as u64,
+            expected["lines"].as_u64().unwrap(),
+            "{name}: lines"
+        );
+        assert_eq!(
+            logs.bytes() as u64,
+            expected["bytes"].as_u64().unwrap(),
+            "{name}: bytes"
+        );
+        let lines = logs.snapshot();
+        for (key, line) in [("first", lines.first()), ("last", lines.last())] {
+            if let Some(want) = expected.get(key) {
+                let line = line.unwrap();
+                assert_eq!(
+                    serde_json::to_value(line.level).unwrap(),
+                    want["level"],
+                    "{name}: {key} level"
+                );
+                assert_eq!(
+                    line.message.len() as u64,
+                    want["bytes"].as_u64().unwrap(),
+                    "{name}: {key} bytes"
+                );
+            }
+        }
+        if let Some(render) = expected.get("render") {
+            assert_eq!(logs.render(), render.as_str().unwrap(), "{name}: render");
+        }
+    }
+}
+
+#[test]
+fn should_replay_every_golden_breadcrumb_case() {
+    for case in buffer_cases("breadcrumbs") {
+        let mut trail = Breadcrumbs::new();
+        for route in case["push"].as_array().unwrap() {
+            trail.push(route.as_str().unwrap());
+        }
+        let expected: Vec<String> = serde_json::from_value(case["expected"].clone()).unwrap();
+        assert_eq!(trail.snapshot(), expected, "{}", case["name"]);
+    }
 }

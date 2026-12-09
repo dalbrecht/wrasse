@@ -1,0 +1,99 @@
+{
+  "description": "Log ring buffer: 500 lines or 256 KB of messages, oldest evicted first. A line is {level, message} or {level, fill, bytes}, which stands for `fill` repeated to `bytes` bytes.",
+  "cases": [
+    {
+      "name": "byte budget evicts oldest",
+      "push": [
+        {
+          "level": "info",
+          "message": "first"
+        },
+        {
+          "level": "info",
+          "fill": "x",
+          "bytes": 102400
+        },
+        {
+          "level": "info",
+          "fill": "x",
+          "bytes": 102400
+        },
+        {
+          "level": "warn",
+          "fill": "y",
+          "bytes": 102400
+        }
+      ],
+      "expected": {
+        "lines": 2,
+        "bytes": 204800,
+        "first": {
+          "level": "info",
+          "bytes": 102400
+        },
+        "last": {
+          "level": "warn",
+          "bytes": 102400
+        }
+      }
+    },
+    {
+      "name": "line limit evicts oldest",
+      "push": [
+        {
+          "level": "debug",
+          "message": "line",
+          "repeat": 501
+        }
+      ],
+      "expected": {
+        "lines": 500,
+        "bytes": 2000
+      }
+    },
+    {
+      "name": "oversized message cut at a character boundary",
+      "push": [
+        {
+          "level": "info",
+          "message": "short"
+        },
+        {
+          "level": "error",
+          "fill": "é",
+          "bytes": 262146
+        }
+      ],
+      "expected": {
+        "lines": 1,
+        "bytes": 262144,
+        "first": {
+          "level": "error",
+          "bytes": 262144
+        },
+        "last": {
+          "level": "error",
+          "bytes": 262144
+        }
+      }
+    },
+    {
+      "name": "render",
+      "push": [
+        {
+          "level": "trace",
+          "message": "a"
+        },
+        {
+          "level": "error",
+          "message": "b"
+        }
+      ],
+      "expected": {
+        "lines": 2,
+        "bytes": 2,
+        "render": "TRACE a\nERROR b\n"
+      }
+    }
+  ]
+}

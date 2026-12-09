@@ -135,7 +135,7 @@ shells; 11 hardening and the open-source release.
   card-like numbers, coordinates to 2 decimals) plus configured regex rules, applied to every
   string field, `context.state` and the log buffer — `redaction.rs` — test: golden vectors in
   `conformance/redaction/*.json`.
-- [ ] **Task 1.3:** Log ring buffer (500 lines / 256 KB) and breadcrumbs (20) — `buffers.rs` —
+- [x] **Task 1.3:** Log ring buffer (500 lines / 256 KB) and breadcrumbs (20) — `buffers.rs` —
   test: `should_evict_oldest_line_when_byte_budget_exceeded`.
 - [ ] **Task 1.4:** Drafts: `begin_report(now, id)` freezes buffers and state;
   `attach`, `submit(form)`, `discard`; kinds validated against config — `draft.rs` — test:
