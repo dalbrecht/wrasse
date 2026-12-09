@@ -84,7 +84,10 @@ fn should_match_the_committed_json_schema() {
 
 fn schema_validator() -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(&json_schema()).unwrap();
-    jsonschema::options().should_validate_formats(true).build(&schema).unwrap()
+    jsonschema::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .unwrap()
 }
 
 /// Other bindings and third-party readers validate against the published JSON Schema, so it
@@ -94,12 +97,20 @@ fn should_agree_with_the_json_schema_on_every_golden_report() {
     let validator = schema_validator();
     for (name, json) in vectors("reports/valid") {
         let report: Value = serde_json::from_str(&json).unwrap();
-        let errors: Vec<String> = validator.iter_errors(&report).map(|error| error.to_string()).collect();
-        assert!(errors.is_empty(), "the JSON Schema rejects valid {name}: {errors:?}");
+        let errors: Vec<String> = validator
+            .iter_errors(&report)
+            .map(|error| error.to_string())
+            .collect();
+        assert!(
+            errors.is_empty(),
+            "the JSON Schema rejects valid {name}: {errors:?}"
+        );
     }
     for (name, json) in vectors("reports/invalid") {
         let vector: Value = serde_json::from_str(&json).unwrap();
-        let expected = vector["json_schema_rejects"].as_bool().expect("json_schema_rejects is a bool");
+        let expected = vector["json_schema_rejects"]
+            .as_bool()
+            .expect("json_schema_rejects is a bool");
         assert_eq!(
             !validator.is_valid(&vector["report"]),
             expected,
