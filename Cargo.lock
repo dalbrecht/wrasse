@@ -784,6 +784,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "jsonschema",
+ "regex",
  "schemars",
  "serde",
  "serde_json",

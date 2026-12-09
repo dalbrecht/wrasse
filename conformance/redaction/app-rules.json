@@ -1,0 +1,32 @@
+{
+  "description": "App rules run after the built-ins; replacements are literal.",
+  "rules": [
+    {
+      "name": "order",
+      "pattern": "ORD-\\d+",
+      "replace": "[order]"
+    },
+    {
+      "name": "internal host",
+      "pattern": "(?i)\\b[a-z0-9-]+\\.corp\\.example\\b",
+      "replace": "[host]"
+    }
+  ],
+  "cases": [
+    {
+      "name": "app rule",
+      "input": "refund ORD-1234 please",
+      "output": "refund [order] please"
+    },
+    {
+      "name": "case-insensitive app rule",
+      "input": "see Build-7.CORP.example logs",
+      "output": "see [host] logs"
+    },
+    {
+      "name": "built-in then app rule",
+      "input": "ORD-9 for ann@example.com",
+      "output": "[order] for [email]"
+    }
+  ]
+}

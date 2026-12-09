@@ -1,0 +1,85 @@
+{
+  "description": "Built-in rules with no app rules. Key-shaped inputs start with a \\u escape and sit on one line with a trufflehog:ignore marker, so secret scanners skip the fixture; the decoded strings are the real shapes.",
+  "rules": [],
+  "cases": [
+    {
+      "name": "email",
+      "input": "mail ann.lee+wrasse@example.co.uk now",
+      "output": "mail [email] now"
+    },
+    {
+      "name": "bearer token",
+      "input": "Authorization: Bearer abc.DEF-123_xyz==",
+      "output": "Authorization: Bearer [token]"
+    },
+    {
+      "name": "lowercase bearer",
+      "input": "bearer tok123",
+      "output": "bearer [token]"
+    },
+    {"name": "stripe key", "input": "key \u0073k_live_4eC39HqLyjWDarjtT1zdp7dc end", "output": "key [api-key] end", "scanner": "trufflehog:ignore"},
+    {"name": "aws access key", "input": "\u0041KIAIOSFODNN7EXAMPLE", "output": "[api-key]", "scanner": "trufflehog:ignore"},
+    {"name": "github token", "input": "token \u0067hp_A1b2C3d4E5A1b2C3d4E5A1b2C3d4E5A1b2C3d4E5", "output": "token [api-key]", "scanner": "trufflehog:ignore"},
+    {"name": "jwt", "input": "\u0065yJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abcdefghij", "output": "[api-key]", "scanner": "trufflehog:ignore"},
+    {
+      "name": "key value secrets",
+      "input": "password=hunter2 and api_key: 'abc123'",
+      "output": "password=[secret] and api_key: '[secret]'"
+    },
+    {
+      "name": "json secret",
+      "input": "{\"access_token\": \"abc.def\"}",
+      "output": "{\"access_token\": \"[secret]\"}"
+    },
+    {"name": "quoted secret with spaces", "input": "{\"password\": \"correct horse battery staple\"}", "output": "{\"password\": \"[secret]\"}"},
+    {"name": "quoted secret with a comma", "input": "password=\"alpha,beta\" ok", "output": "password=\"[secret]\" ok"},
+    {"name": "quoted secret with an escaped quote", "input": "passwd='it\\'s here' done", "output": "passwd='[secret]' done"},
+    {"name": "precise latitude beside a coarse longitude", "input": "at 37.774929, -122.42", "output": "at 37.77, -122.42"},
+    {"name": "coarse latitude beside a precise longitude", "input": "at 37.7, -122.419416", "output": "at 37.7, -122.42"},
+    {
+      "name": "visa with spaces",
+      "input": "card 4111 1111 1111 1111 ok",
+      "output": "card [card] ok"
+    },
+    {
+      "name": "mastercard with dashes",
+      "input": "5555-5555-5555-4444",
+      "output": "[card]"
+    },
+    {
+      "name": "amex",
+      "input": "378282246310005",
+      "output": "[card]"
+    },
+    {
+      "name": "timestamp is not a card",
+      "input": "at 1765237267000 ms",
+      "output": "at 1765237267000 ms"
+    },
+    {
+      "name": "phone number is not a card",
+      "input": "call 4155550123",
+      "output": "call 4155550123"
+    },
+    {
+      "name": "precise coordinates",
+      "input": "at 37.774929, -122.419416",
+      "output": "at 37.77, -122.42"
+    },
+    {
+      "name": "coarse decimals untouched",
+      "input": "v1.2, 3.4",
+      "output": "v1.2, 3.4"
+    },
+    {
+      "name": "out of range pair untouched",
+      "input": "v 123.4567, 200.1234",
+      "output": "v 123.4567, 200.1234"
+    },
+    {
+      "name": "plain text untouched",
+      "input": "Forecast card overlaps the tab bar",
+      "output": "Forecast card overlaps the tab bar"
+    }
+  ]
+}
