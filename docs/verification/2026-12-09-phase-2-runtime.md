@@ -4,7 +4,7 @@
 - **Date:** 2026-12-09
 - **PR:** see the PR that adds this file
 - **Related:** `docs/plans/2026-12-08-wrasse-implementation-plan.md` (Task 2.1), ADR 0007, issue #16
-- **Commit verified:** `223cd40`
+- **Commit verified:** `2a665c7`
 
 ## Summary
 
@@ -29,7 +29,7 @@ Linux container, Rust 1.99.0.
 
 | Suite | Command | Result |
 |-------|---------|--------|
-| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; workspace 2013 of 2023 lines (99.5%), wrasse-core 100%; deny and audit ok |
+| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; workspace 2015 of 2025 lines (99.5%), wrasse-core 100%; deny and audit ok |
 | Runtime | `cargo test -p wrasse-runtime` | 21 passed: 8 store integration tests (incl. crash-between-writes sweep and reopen), 8 transport tests against a local stub server, 3 unit tests, 2 doc tests |
 | Golden | `make ci-golden` | 13 passed (unchanged) |
 | Dependency age | `make ci-deps` | 36 added versions, all at least 72 h old |
