@@ -4,8 +4,27 @@
 //! that every host (the Cloudflare Worker first) shares one implementation (ADR 0002).
 #![deny(missing_docs)]
 
+pub mod auth;
+pub mod config;
 pub mod error;
+pub mod intake;
 pub mod memory;
 pub mod model;
 pub mod ports;
 pub mod status;
+
+use config::ServerConfig;
+
+/// What every handler runs against: the host's ports and the loaded configuration. Hosts build
+/// one per request from the bindings they hold.
+#[derive(Debug)]
+pub struct Server<'a, M, B, C> {
+    /// Reports, attachments, colonies and testers.
+    pub meta: &'a M,
+    /// Attachment bytes.
+    pub blobs: &'a B,
+    /// The clock.
+    pub clock: &'a C,
+    /// Limits and apps.
+    pub config: &'a ServerConfig,
+}

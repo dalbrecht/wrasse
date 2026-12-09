@@ -14,7 +14,7 @@ use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
 
-use crate::model::{AttachmentRecord, ReportRecord};
+use crate::model::{AttachmentRecord, ReportRecord, TesterRecord};
 use crate::ports::{Blob, BlobStore, Clock, Insert, MetaStore, StoreError};
 
 /// Runs a future to completion on the calling thread. Meant for the in-memory stores, whose
@@ -59,6 +59,7 @@ struct MetaState {
     reports: BTreeMap<String, ReportRecord>,
     // Keyed by (report id, attachment id), so a report's rows come out in id order.
     attachments: BTreeMap<(String, String), AttachmentRecord>,
+    testers: BTreeMap<String, TesterRecord>,
 }
 
 /// A `MetaStore` in a map.
@@ -66,6 +67,7 @@ struct MetaState {
 pub struct MemoryMetaStore {
     state: RefCell<MetaState>,
     is_failing: Cell<bool>,
+    hidden_report_reads: Cell<u32>,
 }
 
 impl MemoryMetaStore {
@@ -78,6 +80,12 @@ impl MemoryMetaStore {
     /// Makes every later call fail (`true`) or work again (`false`).
     pub fn set_failing(&self, is_failing: bool) {
         self.is_failing.set(is_failing);
+    }
+
+    /// Makes the next `count` calls to `report` answer "no such report", as if another request
+    /// inserted it just after each read: the way to test a handler's insert race.
+    pub fn hide_next_report_reads(&self, count: u32) {
+        self.hidden_report_reads.set(count);
     }
 
     fn check(&self) -> Result<(), StoreError> {
@@ -115,6 +123,11 @@ impl MetaStore for MemoryMetaStore {
 
     async fn report(&self, id: &str) -> Result<Option<ReportRecord>, StoreError> {
         self.check()?;
+        let hidden = self.hidden_report_reads.get();
+        if hidden > 0 {
+            self.hidden_report_reads.set(hidden - 1);
+            return Ok(None);
+        }
         Ok(self.state.borrow().reports.get(id).cloned())
     }
 
@@ -176,6 +189,55 @@ impl MetaStore for MemoryMetaStore {
             .attachments
             .retain(|(owner, _), _| owner != report_id);
         Ok(())
+    }
+
+    async fn report_times_since(
+        &self,
+        tester_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<Timestamp>, StoreError> {
+        self.check()?;
+        let mut times: Vec<Timestamp> = self
+            .state
+            .borrow()
+            .reports
+            .values()
+            .filter(|report| report.tester_id == tester_id && report.received_at >= since)
+            .map(|report| report.received_at)
+            .collect();
+        times.sort_unstable();
+        Ok(times)
+    }
+
+    async fn insert_tester(&self, tester: &TesterRecord) -> Result<(), StoreError> {
+        self.check()?;
+        let mut state = self.state.borrow_mut();
+        let is_duplicate = state
+            .testers
+            .values()
+            .any(|existing| existing.id == tester.id || existing.token_hash == tester.token_hash);
+        if is_duplicate {
+            return Err(StoreError::Unavailable {
+                store: "meta",
+                reason: format!("tester {} or its token hash already exists", tester.id),
+            });
+        }
+        state.testers.insert(tester.id.clone(), tester.clone());
+        Ok(())
+    }
+
+    async fn tester_by_token_hash(
+        &self,
+        token_hash: &str,
+    ) -> Result<Option<TesterRecord>, StoreError> {
+        self.check()?;
+        Ok(self
+            .state
+            .borrow()
+            .testers
+            .values()
+            .find(|tester| tester.token_hash == token_hash)
+            .cloned())
     }
 }
 
@@ -332,6 +394,16 @@ mod tests {
     }
 
     #[test]
+    fn should_hide_only_the_requested_number_of_report_reads() {
+        let store = MemoryMetaStore::new();
+        block_on(store.insert_report(&report("r1"), &[])).unwrap();
+        store.hide_next_report_reads(2);
+        assert_eq!(block_on(store.report("r1")).unwrap(), None);
+        assert_eq!(block_on(store.report("r1")).unwrap(), None);
+        assert!(block_on(store.report("r1")).unwrap().is_some());
+    }
+
+    #[test]
     fn should_replace_only_an_existing_report() {
         let store = MemoryMetaStore::new();
         let mut stored = report("r1");
@@ -371,6 +443,53 @@ mod tests {
         assert!(block_on(store.report("r1")).unwrap().is_some());
     }
 
+    fn tester(id: &str, token_hash: &str) -> TesterRecord {
+        TesterRecord {
+            id: id.to_owned(),
+            app_id: "awayteam".into(),
+            name: "Robin".into(),
+            token_hash: token_hash.to_owned(),
+            created_at: at("2026-12-09T09:00:00Z"),
+            revoked_at: None,
+        }
+    }
+
+    #[test]
+    fn should_list_a_testers_report_times_in_the_window_oldest_first() {
+        let store = MemoryMetaStore::new();
+        for (id, tester_id, received) in [
+            ("r1", "tst_1", "2026-12-09T10:30:00Z"),
+            ("r2", "tst_1", "2026-12-09T10:10:00Z"),
+            ("r3", "tst_1", "2026-12-09T08:00:00Z"),
+            ("r4", "tst_2", "2026-12-09T10:20:00Z"),
+        ] {
+            let mut row = report(id);
+            row.tester_id = tester_id.to_owned();
+            row.received_at = at(received);
+            block_on(store.insert_report(&row, &[])).unwrap();
+        }
+        let times =
+            block_on(store.report_times_since("tst_1", at("2026-12-09T10:00:00Z"))).unwrap();
+        assert_eq!(
+            times,
+            [at("2026-12-09T10:10:00Z"), at("2026-12-09T10:30:00Z")]
+        );
+    }
+
+    #[test]
+    fn should_enrol_testers_once_and_find_them_by_token_hash() {
+        let store = MemoryMetaStore::new();
+        let enrolled = tester("tst_1", "aa");
+        block_on(store.insert_tester(&enrolled)).unwrap();
+        assert!(block_on(store.insert_tester(&tester("tst_1", "bb"))).is_err());
+        assert!(block_on(store.insert_tester(&tester("tst_2", "aa"))).is_err());
+        assert_eq!(
+            block_on(store.tester_by_token_hash("aa")).unwrap(),
+            Some(enrolled)
+        );
+        assert_eq!(block_on(store.tester_by_token_hash("bb")).unwrap(), None);
+    }
+
     #[test]
     fn should_fail_every_meta_call_while_set_to_fail() {
         let store = MemoryMetaStore::new();
@@ -384,6 +503,9 @@ mod tests {
             block_on(store.attachments("r1")).map(|_| ()),
             block_on(store.mark_uploaded("r1", "att_1", now)).map(|_| ()),
             block_on(store.delete_attachments("r1")),
+            block_on(store.report_times_since("tst_1", now)).map(|_| ()),
+            block_on(store.insert_tester(&tester("tst_1", "aa"))),
+            block_on(store.tester_by_token_hash("aa")).map(|_| ()),
         ];
         for result in errors {
             let error = result.unwrap_err();

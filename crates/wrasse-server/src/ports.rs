@@ -11,7 +11,7 @@
 use jiff::Timestamp;
 use thiserror::Error;
 
-use crate::model::{AttachmentRecord, ReportRecord};
+use crate::model::{AttachmentRecord, ReportRecord, TesterRecord};
 
 /// A store failed. The reason is for the host's log; clients see a generic message.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -93,6 +93,32 @@ pub trait MetaStore {
     /// # Errors
     /// [`StoreError`] when the store fails.
     async fn delete_attachments(&self, report_id: &str) -> Result<(), StoreError>;
+
+    /// When each of a tester's reports received at or after `since` arrived, oldest first.
+    /// The rate limit counts them and waits for the oldest to leave the window.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn report_times_since(
+        &self,
+        tester_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<Timestamp>, StoreError>;
+
+    /// Enrols a tester.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails, including a duplicate id or token hash.
+    async fn insert_tester(&self, tester: &TesterRecord) -> Result<(), StoreError>;
+
+    /// The tester whose token hashes to `token_hash`, revoked or not.
+    ///
+    /// # Errors
+    /// [`StoreError`] when the store fails.
+    async fn tester_by_token_hash(
+        &self,
+        token_hash: &str,
+    ) -> Result<Option<TesterRecord>, StoreError>;
 }
 
 /// A stored file.

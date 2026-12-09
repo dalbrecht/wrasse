@@ -180,6 +180,16 @@ pub struct Redactor {
     app_rules: Vec<AppRule>,
 }
 
+impl Default for Redactor {
+    /// The built-in rules alone, for a deployment that configures no rules of its own.
+    fn default() -> Self {
+        Self {
+            built_ins: built_in_rules(),
+            app_rules: Vec::new(),
+        }
+    }
+}
+
 impl Redactor {
     /// Compiles the built-in rules and the app's rules.
     ///
@@ -514,6 +524,15 @@ fn round_coordinate(value: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn should_apply_only_the_built_in_rules_by_default() {
+        let redactor = Redactor::default();
+        assert_eq!(
+            redactor.redact_text("ORD-42 for ann@example.com"),
+            "ORD-42 for [email]"
+        );
+    }
 
     fn rule(name: &str, pattern: &str, replace: &str) -> RedactionRule {
         RedactionRule {
