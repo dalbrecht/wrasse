@@ -7,11 +7,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use std::collections::VecDeque;
 use wrasse_core::buffers::{Breadcrumbs, Level, LogBuffer};
 use wrasse_core::config::WrasseConfig;
-use wrasse_core::draft::{FormInput, Recorder, Submission, Trigger};
+use wrasse_core::draft::{FormInput, PendingAttachment, Recorder, Submission, Trigger};
+use wrasse_core::queue::{
+    AttachmentOutcome, FlushOutcome, MemoryQueueStore, QueueStore, Transport, TransportError,
+    enqueue, flush,
+};
 use wrasse_core::redaction::{RedactionRule, Redactor};
 use wrasse_core::report::AttachmentKind;
+use wrasse_core::report::AttachmentRef;
 use wrasse_core::report::{FeedbackReport, json_schema};
 
 fn conformance(relative: &str) -> PathBuf {
@@ -349,5 +355,165 @@ fn should_replay_every_golden_draft_trace() {
             vector["expected"]["logs"].as_str().unwrap(),
             "{name}: logs"
         );
+    }
+}
+
+/// Plays back the calls a queue trace expects, failing on any call out of order.
+struct ScriptedTransport {
+    calls: VecDeque<Value>,
+    trace: String,
+}
+
+impl ScriptedTransport {
+    fn next(&mut self, call: &str, id: &str, attachment: Option<&str>) -> Value {
+        let expected = self
+            .calls
+            .pop_front()
+            .unwrap_or_else(|| panic!("{}: unexpected {call} {id}", self.trace));
+        assert_eq!(expected["call"], call, "{}", self.trace);
+        assert_eq!(expected["id"], id, "{}", self.trace);
+        assert_eq!(
+            expected["attachment"].as_str(),
+            attachment,
+            "{}",
+            self.trace
+        );
+        expected["result"].clone()
+    }
+}
+
+fn transport_error(result: &Value) -> Option<TransportError> {
+    result
+        .get("error")
+        .map(|error| serde_json::from_value(error.clone()).unwrap())
+}
+
+impl Transport for ScriptedTransport {
+    fn create_report(&mut self, report_json: &str) -> Result<(), TransportError> {
+        let id = FeedbackReport::from_json(report_json).unwrap().id;
+        let result = self.next("create_report", &id, None);
+        transport_error(&result).map_or(Ok(()), Err)
+    }
+
+    fn upload_attachment(
+        &mut self,
+        report_id: &str,
+        attachment: &AttachmentRef,
+        bytes: &[u8],
+    ) -> Result<AttachmentOutcome, TransportError> {
+        assert_eq!(
+            bytes.len() as u64,
+            attachment.bytes,
+            "{}: bytes of {}",
+            self.trace,
+            attachment.id
+        );
+        let result = self.next("upload_attachment", report_id, Some(&attachment.id));
+        match transport_error(&result) {
+            Some(error) => Err(error),
+            None => Ok(serde_json::from_value(result).unwrap()),
+        }
+    }
+}
+
+fn queued_submission(step: &Value) -> Submission {
+    let base = fs::read_to_string(conformance(&format!(
+        "reports/valid/{}.json",
+        step["report"].as_str().unwrap()
+    )));
+    let mut report = FeedbackReport::from_json(&base.unwrap()).unwrap();
+    step["id"].as_str().unwrap().clone_into(&mut report.id);
+    if let Some(attachments) = step.get("attachments") {
+        report.attachments = attachments
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(index, attachment)| AttachmentRef {
+                id: format!("att_{}", index + 1),
+                kind: serde_json::from_value(attachment["type"].clone()).unwrap(),
+                mime: attachment["mime"].as_str().unwrap().to_owned(),
+                bytes: attachment["bytes"].as_u64().unwrap(),
+                annotated: None,
+            })
+            .collect();
+    }
+    let attachments = report
+        .attachments
+        .iter()
+        .map(|reference| PendingAttachment {
+            reference: reference.clone(),
+            bytes: vec![0; usize::try_from(reference.bytes).unwrap()],
+        })
+        .collect();
+    Submission {
+        report,
+        attachments,
+    }
+}
+
+#[test]
+fn should_replay_every_golden_queue_trace() {
+    for (name, json) in vectors("queue") {
+        let vector: Value = serde_json::from_str(&json).unwrap();
+        let mut store = MemoryQueueStore::new();
+        for (index, step) in vector["steps"].as_array().unwrap().iter().enumerate() {
+            let trace = format!("{name} step {index}");
+            match step["op"].as_str().unwrap() {
+                "enqueue" => {
+                    let dropped: Vec<String> = enqueue(&mut store, queued_submission(step))
+                        .unwrap()
+                        .into_iter()
+                        .map(|drop| drop.id)
+                        .collect();
+                    let expected: Vec<String> =
+                        serde_json::from_value(step["expect_dropped"].clone()).unwrap();
+                    assert_eq!(dropped, expected, "{trace}");
+                }
+                "flush" => {
+                    let calls = step["calls"].as_array().unwrap().iter().cloned().collect();
+                    let mut transport = ScriptedTransport {
+                        calls,
+                        trace: trace.clone(),
+                    };
+                    let outcome =
+                        flush(&mut store, &mut transport, step["now"].as_str().unwrap()).unwrap();
+                    let expected: FlushOutcome =
+                        serde_json::from_value(step["expect"].clone()).unwrap();
+                    assert_eq!(outcome, expected, "{trace}");
+                    assert!(
+                        transport.calls.is_empty(),
+                        "{trace}: calls not made: {:?}",
+                        transport.calls
+                    );
+                }
+                "lose_attachment" => {
+                    // Simulates a damaged store: the entry stays, one attachment's bytes are gone.
+                    let id = step["id"].as_str().unwrap();
+                    let lost = step["attachment"].as_str().unwrap();
+                    let entry = store
+                        .entries()
+                        .unwrap()
+                        .into_iter()
+                        .find(|entry| entry.id() == id)
+                        .unwrap();
+                    let kept: Vec<(String, Vec<u8>)> = entry
+                        .report
+                        .attachments
+                        .iter()
+                        .filter(|attachment| attachment.id != lost)
+                        .map(|attachment| {
+                            (
+                                attachment.id.clone(),
+                                store.attachment(id, &attachment.id).unwrap(),
+                            )
+                        })
+                        .collect();
+                    store.remove(id).unwrap();
+                    store.put(&entry, &kept).unwrap();
+                }
+                other => panic!("{trace}: unknown op {other}"),
+            }
+        }
     }
 }

@@ -1,0 +1,46 @@
+{
+  "description": "A queued report whose attachment the store lost is retried with backoff and does not block the reports behind it.",
+  "steps": [
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "report": "spec-example",
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "lose_attachment",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "attachment": "att_1"
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": "ok"
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "result": "ok"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W02"
+        ],
+        "dropped": [],
+        "remaining": 1,
+        "retry_at": "2026-12-09T10:00:30Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "description": "A 4xx rejection drops that report and the flush goes on.",
+  "steps": [
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "enqueue",
+      "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+      "report": "minimal",
+      "expect_dropped": []
+    },
+    {
+      "op": "flush",
+      "now": "2026-12-09T10:00:00Z",
+      "calls": [
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+          "result": {
+            "error": {
+              "kind": "rejected",
+              "status": 413,
+              "code": "too_large",
+              "message": "report body over 64 KB"
+            }
+          }
+        },
+        {
+          "call": "create_report",
+          "id": "01JF3K8Z9Q4V7M2N5P6R8T0W02",
+          "result": "ok"
+        }
+      ],
+      "expect": {
+        "sent": [
+          "01JF3K8Z9Q4V7M2N5P6R8T0W02"
+        ],
+        "dropped": [
+          {
+            "id": "01JF3K8Z9Q4V7M2N5P6R8T0W01",
+            "reason": "rejected",
+            "detail": "rejected with 413 too_large: report body over 64 KB"
+          }
+        ],
+        "remaining": 0,
+        "retry_at": null
+      }
+    }
+  ]
+}
