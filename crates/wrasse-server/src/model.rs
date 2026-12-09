@@ -104,6 +104,62 @@ pub struct TesterRecord {
     pub revoked_at: Option<Timestamp>,
 }
 
+/// A group of reports about the same problem, which becomes one issue. It keeps only a title
+/// and the issue link, so later reports can join an issue already filed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColonyRecord {
+    /// Colony id (`col_...`).
+    pub id: String,
+    /// The app its reports come from.
+    pub app_id: String,
+    /// What the problem is.
+    pub title: String,
+    /// The issue it was filed as.
+    pub issue_url: Option<String>,
+    /// When it was made.
+    pub created_at: Timestamp,
+    /// Last change.
+    pub updated_at: Timestamp,
+}
+
+/// Which reports `GET /v1/reports` asks for, one page at a time in `(received_at, id)` order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportQuery {
+    /// Only this status.
+    pub status: Option<ReportStatus>,
+    /// Only this app.
+    pub app_id: Option<String>,
+    /// Only this kind.
+    pub kind: Option<String>,
+    /// Only this build.
+    pub build: Option<String>,
+    /// Only reports received at or after this time.
+    pub since: Option<Timestamp>,
+    /// Only reports after this `(received_at, id)` position: the previous page's last row.
+    pub after: Option<(Timestamp, String)>,
+    /// At most this many rows.
+    pub limit: usize,
+}
+
+impl ReportQuery {
+    /// Whether a report matches every filter and lies after the cursor. The in-memory store
+    /// uses this; SQL hosts express the same conditions in a `WHERE` clause.
+    #[must_use]
+    pub fn matches(&self, report: &ReportRecord) -> bool {
+        self.status.is_none_or(|status| report.status == status)
+            && self.app_id.as_ref().is_none_or(|app| &report.app_id == app)
+            && self.kind.as_ref().is_none_or(|kind| &report.kind == kind)
+            && self
+                .build
+                .as_ref()
+                .is_none_or(|build| &report.app_build == build)
+            && self.since.is_none_or(|since| report.received_at >= since)
+            && self.after.as_ref().is_none_or(|(received_at, id)| {
+                (report.received_at, report.id.as_str()) > (*received_at, id.as_str())
+            })
+    }
+}
+
 /// The blob key for an attachment: `{app_id}/{yyyy}/{mm}/{report_id}/{att_id}.{ext}` (spec:
 /// Storage), dated by when the server received the report.
 #[must_use]
@@ -159,6 +215,86 @@ mod tests {
             ),
             "awayteam/2026/12/01JF3K8Z9Q4V7M2N5P6R8T0W1X/att_1.png"
         );
+    }
+
+    fn report(id: &str, received_at: &str) -> ReportRecord {
+        ReportRecord {
+            id: id.to_owned(),
+            app_id: "awayteam".into(),
+            tester_id: "tst_1".into(),
+            status: ReportStatus::New,
+            kind: "bug".into(),
+            severity: None,
+            created_at: received_at.parse().unwrap(),
+            received_at: received_at.parse().unwrap(),
+            updated_at: received_at.parse().unwrap(),
+            reduced_at: None,
+            app_version: "1.4.0".into(),
+            app_build: "212".into(),
+            app_commit: "9f2c1ab".into(),
+            app_channel: Channel::Testflight,
+            contents: None,
+            colony_id: None,
+            issue_url: None,
+        }
+    }
+
+    #[test]
+    fn should_match_a_report_against_each_filter_and_the_cursor() {
+        let row = report("r2", "2026-12-09T10:00:00Z");
+        let everything = ReportQuery {
+            status: None,
+            app_id: None,
+            kind: None,
+            build: None,
+            since: None,
+            after: None,
+            limit: 10,
+        };
+        assert!(everything.matches(&row));
+        let all_set = ReportQuery {
+            status: Some(ReportStatus::New),
+            app_id: Some("awayteam".into()),
+            kind: Some("bug".into()),
+            build: Some("212".into()),
+            since: Some("2026-12-09T10:00:00Z".parse().unwrap()),
+            after: Some(("2026-12-09T10:00:00Z".parse().unwrap(), "r1".into())),
+            limit: 10,
+        };
+        assert!(all_set.matches(&row));
+        let misses = [
+            ReportQuery {
+                status: Some(ReportStatus::Triaged),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                app_id: Some("other".into()),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                kind: Some("idea".into()),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                build: Some("213".into()),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                since: Some("2026-12-09T10:00:01Z".parse().unwrap()),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                after: Some(("2026-12-09T10:00:00Z".parse().unwrap(), "r2".into())),
+                ..all_set.clone()
+            },
+            ReportQuery {
+                after: Some(("2026-12-09T10:00:01Z".parse().unwrap(), "r0".into())),
+                ..all_set.clone()
+            },
+        ];
+        for query in misses {
+            assert!(!query.matches(&row), "{query:?}");
+        }
     }
 
     #[test]

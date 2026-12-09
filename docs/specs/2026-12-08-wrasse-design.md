@@ -178,7 +178,7 @@ under `/v1`, JSON, typed errors `{ "error": { "code", "message" } }`.
 | PUT | `/v1/reports/{id}/attachments/{att_id}` | tester | Raw bytes to blob storage, at most 20 MB; the last one moves the report from `uploading` to `new`; the same attachment again returns `200`, and `410` means the report is already complete or reduced |
 | GET | `/v1/reports` | admin | Filters `status`, `app`, `kind`, `since`, `build`; `cursor`, `limit` ≤ 100 |
 | GET | `/v1/reports/{id}` | admin | One report with attachment metadata |
-| GET | `/v1/attachments/{att_id}` | admin | Streams the file |
+| GET | `/v1/reports/{id}/attachments/{att_id}` | admin | Streams the file. Attachment ids are unique only within a report, so the path names both (amended 2026-12-09, Task 3.2) |
 | PATCH | `/v1/reports/{id}` | admin | `status`, `colony_id`, `issue_url`, `triage_note` |
 | GET, POST | `/v1/colonies` | admin | List; create with a title |
 | POST, DELETE | `/v1/testers`, `/v1/testers/{id}` | admin | Enrol (token returned once); revoke |
