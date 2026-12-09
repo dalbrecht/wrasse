@@ -9,10 +9,12 @@
 ## Summary
 
 `wrasse-core` gains the schema 1 `FeedbackReport` types, the field limits, typed validation
-errors with stable codes, and a JSON Schema generated from the types. 34 golden vectors under
-`conformance/reports/` (4 valid, 30 invalid, each naming its expected error code and field) are
-replayed by `crates/wrasse-core/tests/golden.rs`, which also fails when the committed schema
-drifts from the types (`make gen-schema` rewrites it). `make ci` passed except the
+errors with stable codes, a 64 KB cap on the serialized report (the ingest body limit), and a
+JSON Schema generated from the types. 36 golden vectors under `conformance/reports/` (4 valid,
+32 invalid, each naming its expected error code and field, and whether the JSON Schema can
+reject it) are replayed by `crates/wrasse-core/tests/golden.rs`. That test also fails when the
+committed schema drifts from the types (`make gen-schema` rewrites it), and validates every
+vector against the schema with the `jsonschema` crate (a dev-dependency) so the two agree. `make ci` passed except the
 dependency-age lane, which flags `serde_json@1.0.157` (see below).
 
 ## Tests run
@@ -21,8 +23,8 @@ Linux container, Rust 1.99.0, Node 22, pnpm 10.34.9, Go 1.27.4.
 
 | Suite | Command | Result |
 |-------|---------|--------|
-| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; 14 tests passed (6 report unit, 3 golden, 1 doctest, 4 CLI); coverage: wrasse-core 304 of 304 lines (100%), workspace 334 of 334; `cargo deny` ok; `cargo audit` no vulnerabilities |
-| Golden | `make ci-golden` | 3 passed: every valid vector round-trips, every invalid vector fails with its expected code and field, committed schema matches |
+| Rust | `make ci-rs` | fmt and clippy `-D warnings` clean; 15 tests passed (6 report unit, 4 golden, 1 doctest, 4 CLI); coverage: wrasse-core 318 of 318 lines (100%), workspace 348 of 348; `cargo deny` ok; `cargo audit` no vulnerabilities |
+| Golden | `make ci-golden` | 4 passed: every valid vector round-trips, every invalid vector fails with its expected code and field, committed schema matches, and the schema accepts every valid vector and rejects the 27 invalid ones it can express |
 | Web, UIJig, standards, repository | `make ci-js ci-ui ci-standards` | unchanged from Phase 0; all passed |
 | Dependency age | `make ci-deps` | **fails until 2026-12-10 03:08 UTC**: `serde_json@1.0.157` was published 2026-12-07 03:08 UTC |
 
@@ -39,8 +41,7 @@ Linux container, Rust 1.99.0, Node 22, pnpm 10.34.9, Go 1.27.4.
 
 - No other binding replays the vectors yet: UniFFI (Swift, Kotlin) and wasm arrive in Phase 2,
   and `make ci-golden` will then replay through them too.
-- The JSON Schema is checked for drift only; no third-party validator runs the golden vectors
-  against it, so a rule enforced in `validate()` but not expressible in the schema (for example
-  "severity only on bugs", unique attachment ids, the 8 KB state limit) is enforced by the core
-  alone.
+- Five rules live in `validate()` only, and the JSON Schema accepts reports that break them:
+  severity only on bugs, `annotated` only on screenshots, unique attachment ids, the 8 KB
+  `context.state` limit and the 64 KB report limit. Their vectors say `json_schema_rejects: false`.
 - The macOS, Android and Windows lanes still have nothing to build.

@@ -3,6 +3,7 @@
     "code": "invalid",
     "field": "tags[]"
   },
+  "json_schema_rejects": true,
   "report": {
     "schema": 1,
     "id": "01JF3K8Z9Q4V7M2N5P6R8T0W2A",

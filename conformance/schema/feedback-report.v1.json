@@ -23,11 +23,13 @@
     },
     "created_at": {
       "description": "RFC 3339 time the report was started, passed in by the shell.",
-      "type": "string"
+      "type": "string",
+      "format": "date-time"
     },
     "id": {
       "description": "ULID made on the device, so a retry never creates a duplicate.",
-      "type": "string"
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "kind": {
       "description": "The report's kind: `bug`, `idea`, `ux`, `question` or an app's own.",
@@ -54,7 +56,8 @@
       "description": "Schema version; always 1 for this type.",
       "type": "integer",
       "format": "uint32",
-      "minimum": 0
+      "maximum": 1,
+      "minimum": 1
     },
     "severity": {
       "description": "How bad a bug is; only on bugs.",
@@ -72,7 +75,9 @@
       "type": "array",
       "default": [],
       "items": {
-        "type": "string"
+        "type": "string",
+        "maxLength": 32,
+        "minLength": 1
       },
       "maxItems": 10
     }
@@ -94,7 +99,9 @@
       "properties": {
         "build": {
           "description": "Build number.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
         },
         "channel": {
           "description": "Distribution channel.",
@@ -107,11 +114,15 @@
         },
         "id": {
           "description": "The app's id in Wrasse.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
         },
         "version": {
           "description": "Marketing version.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
         }
       },
       "required": [
@@ -162,15 +173,20 @@
           "description": "Size in bytes.",
           "type": "integer",
           "format": "uint64",
-          "minimum": 0
+          "minimum": 1
         },
         "id": {
           "description": "Attachment id, unique within the report.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
         },
         "mime": {
           "description": "MIME type.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 127,
+          "minLength": 3,
+          "pattern": "/"
         },
         "type": {
           "description": "What the attachment is.",
@@ -270,11 +286,15 @@
       "properties": {
         "device": {
           "description": "Device model identifier.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
         },
         "locale": {
           "description": "BCP 47 locale.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 35,
+          "minLength": 1
         },
         "os": {
           "description": "Operating system.",
@@ -282,7 +302,9 @@
         },
         "os_version": {
           "description": "Operating system version.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
         },
         "screen": {
           "description": "The screen or window the report was taken on.",
@@ -311,19 +333,35 @@
           "type": "array",
           "default": [],
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1
           },
           "maxItems": 20
         },
         "feature_flags": {
-          "description": "Feature flags in effect; values are booleans, numbers or strings.",
+          "description": "Feature flags in effect; values are booleans, numbers or strings of at most 256 characters.",
           "type": "object",
-          "additionalProperties": true,
-          "default": {}
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "number",
+              "string"
+            ],
+            "maxLength": 256
+          },
+          "default": {},
+          "maxProperties": 100,
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          }
         },
         "route": {
           "description": "Stable screen id from the shell's router, not a class name.",
-          "type": "string"
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
         },
         "state": {
           "description": "App-chosen snapshot, redacted before send; at most 8 KB serialized.",
@@ -345,7 +383,9 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 64,
+          "minLength": 1
         }
       }
     },
@@ -357,7 +397,7 @@
           "description": "Height in points.",
           "type": "integer",
           "format": "uint32",
-          "minimum": 0
+          "minimum": 1
         },
         "orientation": {
           "description": "Orientation.",
@@ -366,13 +406,15 @@
         "scale": {
           "description": "Pixels per point.",
           "type": "number",
-          "format": "double"
+          "format": "double",
+          "exclusiveMinimum": 0,
+          "maximum": 10.0
         },
         "w": {
           "description": "Width in points.",
           "type": "integer",
           "format": "uint32",
-          "minimum": 0
+          "minimum": 1
         }
       },
       "required": [

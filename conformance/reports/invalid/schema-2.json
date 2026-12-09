@@ -3,6 +3,7 @@
     "code": "unsupported_schema",
     "field": "schema"
   },
+  "json_schema_rejects": true,
   "report": {
     "schema": 2,
     "id": "01JF3K8Z9Q4V7M2N5P6R8T0W2A",

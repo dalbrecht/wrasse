@@ -44,18 +44,25 @@ pub mod limits {
     pub const ATTACHMENTS: usize = 10;
     /// Longest MIME type, in characters.
     pub const MIME_CHARS: usize = 127;
+    /// Longest string value of a feature flag, in characters.
+    pub const FEATURE_FLAG_VALUE_CHARS: usize = 256;
     /// Largest screen scale factor accepted.
     pub const MAX_SCREEN_SCALE: f64 = 10.0;
+    /// Largest serialized report, in bytes: the ingest API's `POST /v1/reports` body limit (spec).
+    pub const REPORT_BYTES: usize = 64 * 1024;
 }
 
 /// A tester's feedback report, as built by the core and serialized to JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct FeedbackReport {
     /// Schema version; always 1 for this type.
+    #[schemars(range(min = 1, max = 1))]
     pub schema: u32,
     /// ULID made on the device, so a retry never creates a duplicate.
+    #[schemars(regex(pattern = r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$"))]
     pub id: String,
     /// RFC 3339 time the report was started, passed in by the shell.
+    #[schemars(extend("format" = "date-time"))]
     pub created_at: String,
     /// The report's kind: `bug`, `idea`, `ux`, `question` or an app's own.
     #[schemars(length(min = 1, max = 32), regex(pattern = r"^[a-z0-9][a-z0-9-]*$"))]
@@ -68,7 +75,7 @@ pub struct FeedbackReport {
     pub note: String,
     /// Free-form tags.
     #[serde(default)]
-    #[schemars(length(max = 10))]
+    #[schemars(length(max = 10), inner(length(min = 1, max = 32)))]
     pub tags: Vec<String>,
     /// The build the report came from.
     pub app: AppInfo,
@@ -101,10 +108,13 @@ pub enum Severity {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AppInfo {
     /// The app's id in Wrasse.
+    #[schemars(length(min = 1, max = 64))]
     pub id: String,
     /// Marketing version.
+    #[schemars(length(min = 1, max = 64))]
     pub version: String,
     /// Build number.
+    #[schemars(length(min = 1, max = 64))]
     pub build: String,
     /// Short git SHA baked in at build time.
     #[schemars(regex(pattern = r"^[0-9a-f]{4,40}$"))]
@@ -135,10 +145,13 @@ pub struct PlatformInfo {
     /// Operating system.
     pub os: Os,
     /// Operating system version.
+    #[schemars(length(min = 1, max = 64))]
     pub os_version: String,
     /// Device model identifier.
+    #[schemars(length(min = 1, max = 128))]
     pub device: String,
     /// BCP 47 locale.
+    #[schemars(length(min = 1, max = 35))]
     pub locale: String,
     /// The screen or window the report was taken on.
     pub screen: Screen,
@@ -168,10 +181,13 @@ pub enum Os {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Screen {
     /// Width in points.
+    #[schemars(range(min = 1))]
     pub w: u32,
     /// Height in points.
+    #[schemars(range(min = 1))]
     pub h: u32,
     /// Pixels per point.
+    #[schemars(range(max = 10.0), extend("exclusiveMinimum" = 0))]
     pub scale: f64,
     /// Orientation.
     pub orientation: Orientation,
@@ -201,16 +217,22 @@ pub enum Theme {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ReportContext {
     /// Stable screen id from the shell's router, not a class name.
+    #[schemars(length(min = 1, max = 256))]
     pub route: String,
     /// The last routes visited, oldest first.
     #[serde(default)]
-    #[schemars(length(max = 20))]
+    #[schemars(length(max = 20), inner(length(min = 1, max = 256)))]
     pub breadcrumbs: Vec<String>,
     /// App-chosen snapshot, redacted before send; at most 8 KB serialized.
     #[serde(default)]
     pub state: Map<String, Value>,
-    /// Feature flags in effect; values are booleans, numbers or strings.
+    /// Feature flags in effect; values are booleans, numbers or strings of at most 256 characters.
     #[serde(default)]
+    #[schemars(extend(
+        "maxProperties" = 100,
+        "propertyNames" = { "minLength": 1, "maxLength": 64 },
+        "additionalProperties" = { "type": ["boolean", "number", "string"], "maxLength": 256 }
+    ))]
     pub feature_flags: BTreeMap<String, Value>,
 }
 
@@ -219,6 +241,7 @@ pub struct ReportContext {
 pub struct Reporter {
     /// The tester's id, when the build carries a tester token.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 64))]
     pub tester_id: Option<String>,
 }
 
@@ -226,13 +249,16 @@ pub struct Reporter {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AttachmentRef {
     /// Attachment id, unique within the report.
+    #[schemars(length(min = 1, max = 64))]
     pub id: String,
     /// What the attachment is.
     #[serde(rename = "type")]
     pub kind: AttachmentKind,
     /// MIME type.
+    #[schemars(length(min = 3, max = 127), regex(pattern = "/"))]
     pub mime: String,
     /// Size in bytes.
+    #[schemars(range(min = 1))]
     pub bytes: u64,
     /// Whether the tester marked up the screenshot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -408,6 +434,17 @@ impl FeedbackReport {
             }
             seen_ids.push(&attachment.id);
         }
+        // Every field can sit under its own limit while the whole report still exceeds the
+        // ingest body limit, so the serialized size is checked last.
+        let report_bytes = self.to_json().len();
+        if report_bytes > limits::REPORT_BYTES {
+            return Err(ReportError::TooLong {
+                field: "report".to_owned(),
+                actual: report_bytes,
+                limit: limits::REPORT_BYTES,
+                unit: "bytes",
+            });
+        }
         Ok(())
     }
 }
@@ -486,11 +523,22 @@ impl ReportContext {
         )?;
         for (name, value) in &self.feature_flags {
             check_chars("context.feature_flags{}", name, 1, limits::SHORT_TEXT_CHARS)?;
-            if !(value.is_boolean() || value.is_number() || value.is_string()) {
-                return Err(invalid(
-                    "context.feature_flags{}",
-                    "values must be booleans, numbers or strings",
-                ));
+            match value {
+                Value::Bool(_) | Value::Number(_) => {}
+                Value::String(text) => {
+                    check_chars(
+                        "context.feature_flags{}",
+                        text,
+                        0,
+                        limits::FEATURE_FLAG_VALUE_CHARS,
+                    )?;
+                }
+                _ => {
+                    return Err(invalid(
+                        "context.feature_flags{}",
+                        "values must be booleans, numbers or strings",
+                    ));
+                }
             }
         }
         Ok(())

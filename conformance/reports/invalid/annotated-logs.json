@@ -3,6 +3,7 @@
     "code": "invalid",
     "field": "attachments[].annotated"
   },
+  "json_schema_rejects": false,
   "report": {
     "schema": 1,
     "id": "01JF3K8Z9Q4V7M2N5P6R8T0W2A",

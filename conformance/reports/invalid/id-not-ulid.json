@@ -3,6 +3,7 @@
     "code": "invalid",
     "field": "id"
   },
+  "json_schema_rejects": true,
   "report": {
     "schema": 1,
     "id": "01jf3k8z9q4v7m2n5p6r8t0w2a",
