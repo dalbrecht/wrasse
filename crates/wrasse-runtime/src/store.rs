@@ -54,7 +54,7 @@ impl FileQueueStore {
         for directory in [ENTRIES, BLOBS] {
             let path = store.root.join(directory);
             create_directory(&path)?;
-            sync_directory(&path);
+            sync_directory(&path)?;
         }
         store.sweep()?;
         Ok(store)
@@ -130,7 +130,7 @@ impl QueueStore for FileQueueStore {
             create_directory(&directory)?;
             // The new directory's name lives in `blobs`: flush that too, or a power cut could
             // keep the entry written below and lose the directory holding its bytes.
-            sync_directory(&directory);
+            sync_directory(&directory)?;
             for (attachment_id, bytes) in attachments {
                 write_atomically(&directory.join(safe_name(attachment_id)?), bytes)?;
             }
@@ -153,7 +153,7 @@ impl QueueStore for FileQueueStore {
         // open() sweeps, and never an entry whose bytes are gone.
         let entry = self.entry_path(report_id);
         remove_file(&entry)?;
-        sync_directory(&entry);
+        sync_directory(&entry)?;
         remove_directory(&self.blob_directory(report_id))
     }
 
@@ -202,21 +202,25 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
         .map_err(|error| io_error(&temporary, &error))?;
     drop(file);
     fs::rename(&temporary, path).map_err(|error| io_error(path, &error))?;
-    sync_directory(path);
-    Ok(())
+    sync_directory(path)
 }
 
 /// Makes a new or renamed name durable on Unix by flushing the directory that holds it. Windows has no
 /// directory handle to flush, and its rename is already journaled by NTFS.
-fn sync_directory(path: &Path) {
+///
+/// A failure is returned, not swallowed: callers order their writes on this flush (an entry is
+/// gone for good before its blobs are deleted, a blob directory exists before its entry), and
+/// continuing past a failed flush would break that ordering across a power cut.
+fn sync_directory(path: &Path) -> Result<(), StoreError> {
     #[cfg(unix)]
     if let Some(parent) = path.parent() {
-        // Best effort: the rename itself has happened, and a failure here only weakens the
-        // guarantee across a power cut, which the next write repeats.
-        let _ = fs::File::open(parent).and_then(|directory| directory.sync_all());
+        fs::File::open(parent)
+            .and_then(|directory| directory.sync_all())
+            .map_err(|error| io_error(parent, &error))?;
     }
     #[cfg(not(unix))]
     let _ = path;
+    Ok(())
 }
 
 fn list(directory: &Path) -> Result<Vec<PathBuf>, StoreError> {
@@ -258,4 +262,18 @@ fn remove_directory(path: &Path) -> Result<(), StoreError> {
 
 fn io_error(path: &Path, error: &io::Error) -> StoreError {
     StoreError(format!("{}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn should_report_a_directory_flush_that_fails_instead_of_continuing() {
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("gone");
+        let error = sync_directory(&missing.join("entry.json")).unwrap_err();
+        assert!(error.0.contains("gone"), "{error}");
+    }
 }
