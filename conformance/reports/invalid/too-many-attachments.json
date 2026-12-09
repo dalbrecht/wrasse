@@ -1,0 +1,105 @@
+{
+  "error": {
+    "code": "too_many",
+    "field": "attachments"
+  },
+  "json_schema_rejects": true,
+  "report": {
+    "schema": 1,
+    "id": "01JF3K8Z9Q4V7M2N5P6R8T0W2A",
+    "created_at": "2026-12-08T23:41:07+01:00",
+    "kind": "bug",
+    "note": "",
+    "app": {
+      "id": "awayteam",
+      "version": "1.4.0",
+      "build": "212",
+      "commit": "9f2c",
+      "channel": "dev"
+    },
+    "platform": {
+      "os": "web",
+      "os_version": "Firefox 140",
+      "device": "desktop",
+      "locale": "de-DE",
+      "screen": {
+        "w": 1440,
+        "h": 900,
+        "scale": 2.0,
+        "orientation": "landscape"
+      },
+      "theme": "light"
+    },
+    "context": {
+      "route": "home"
+    },
+    "attachments": [
+      {
+        "id": "a0",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a1",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a2",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a3",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a4",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a5",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a6",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a7",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a8",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a9",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      },
+      {
+        "id": "a10",
+        "type": "logs",
+        "mime": "text/plain",
+        "bytes": 10
+      }
+    ]
+  }
+}

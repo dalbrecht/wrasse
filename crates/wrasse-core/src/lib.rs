@@ -6,3 +6,5 @@
 //! time zone are parameters supplied by the platform shell (shared-core tenet T3). Its
 //! surface is plain, serializable values (T4). See `docs/specs/2026-12-08-wrasse-design.md`.
 #![deny(missing_docs)]
+
+pub mod report;

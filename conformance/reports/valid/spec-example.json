@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "01JF3K8Z9Q4V7M2N5P6R8T0W1X",
+  "created_at": "2026-12-08T23:41:07Z",
+  "kind": "bug",
+  "severity": "annoying",
+  "note": "Forecast card overlaps the tab bar after rotating",
+  "tags": [
+    "layout"
+  ],
+  "app": {
+    "id": "awayteam",
+    "version": "1.4.0",
+    "build": "212",
+    "commit": "9f2c1ab",
+    "channel": "testflight"
+  },
+  "platform": {
+    "os": "ios",
+    "os_version": "26.1",
+    "device": "iPhone17,1",
+    "locale": "en-US",
+    "screen": {
+      "w": 402,
+      "h": 874,
+      "scale": 3.0,
+      "orientation": "landscape"
+    },
+    "theme": "dark"
+  },
+  "context": {
+    "route": "forecast/detail",
+    "breadcrumbs": [
+      "home",
+      "trip/abc",
+      "forecast/detail"
+    ],
+    "state": {
+      "trip_id": "abc",
+      "units": "imperial"
+    },
+    "feature_flags": {
+      "new_cards": true
+    }
+  },
+  "reporter": {
+    "tester_id": "tst_01JF3K8Z9Q4V7M2N5P6R8T0W1Y"
+  },
+  "attachments": [
+    {
+      "id": "att_1",
+      "type": "screenshot",
+      "mime": "image/png",
+      "bytes": 412880,
+      "annotated": true
+    },
+    {
+      "id": "att_2",
+      "type": "logs",
+      "mime": "text/plain",
+      "bytes": 18220
+    }
+  ]
+}

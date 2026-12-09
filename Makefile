@@ -30,7 +30,7 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 	fi
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
-.PHONY: ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
+.PHONY: gen-schema ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
 	coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
 ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
@@ -100,6 +100,9 @@ ci-golden: ## Replay conformance/ golden vectors through every binding
 	$(call run_when_exists,conformance,ci-golden,Phase 1 Task 1.1,cargo test --workspace --test golden)
 
 golden: ci-golden ## Alias for ci-golden
+
+gen-schema: ## Regenerate conformance/schema/ from the Rust report types
+	WRASSE_BLESS=1 cargo test -p wrasse-core --test golden should_match_the_committed_json_schema
 
 ci-standards: lint-standards spdx test-repo ## Standards lint, SPDX headers, repository tests
 
