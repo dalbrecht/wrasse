@@ -41,6 +41,8 @@
       "input": "card 4111 1111 1111 1111 ok",
       "output": "card [card] ok"
     },
+    {"name": "card followed by expiry digits", "input": "paid 4111 1111 1111 1111 12/28 ok", "output": "paid [card] 12/28 ok"},
+    {"name": "card after a leading number", "input": "qty 2 5555-5555-5555-4444", "output": "qty 2 [card]"},
     {
       "name": "mastercard with dashes",
       "input": "5555-5555-5555-4444",

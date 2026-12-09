@@ -339,12 +339,7 @@ fn apply_built_in(rule: &BuiltIn, text: &str) -> String {
         Action::Card => rule
             .regex
             .replace_all(text, |captures: &Captures<'_>| {
-                let matched = group(captures, 0);
-                if passes_luhn(matched) {
-                    "[card]".to_owned()
-                } else {
-                    matched.to_owned()
-                }
+                redact_card(group(captures, 0))
             })
             .into_owned(),
         Action::Coordinates => rule
@@ -386,6 +381,45 @@ fn coarse(text: &str, value: f64) -> String {
 
 fn group<'text>(captures: &Captures<'text>, index: usize) -> &'text str {
     captures.get(index).map_or("", |matched| matched.as_str())
+}
+
+/// Redacts the card inside a run of digit groups. The longest run that passes the Luhn check
+/// wins; when the whole run fails, runs that start and end on group boundaries are tried, so
+/// a card followed by an expiry or CVV (`4111 1111 1111 1111 12/28`) is still caught. A run
+/// with no separators is only checked whole, to keep long ids from matching by chance.
+fn redact_card(candidate: &str) -> String {
+    // Byte ranges of the digit groups between spaces and dashes.
+    let mut groups: Vec<(usize, usize)> = Vec::new();
+    let mut start = None;
+    for (index, character) in candidate.char_indices() {
+        match (character.is_ascii_digit(), start) {
+            (true, None) => start = Some(index),
+            (false, Some(begin)) => {
+                groups.push((begin, index));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(begin) = start {
+        groups.push((begin, candidate.len()));
+    }
+    let mut best: Option<(usize, usize)> = None;
+    for first in 0..groups.len() {
+        for last in first..groups.len() {
+            let (from, to) = (groups[first].0, groups[last].1);
+            let span = &candidate[from..to];
+            let digits = span.bytes().filter(u8::is_ascii_digit).count();
+            let is_longer = best.is_none_or(|(best_from, best_to)| to - from > best_to - best_from);
+            if (13..=19).contains(&digits) && is_longer && passes_luhn(span) {
+                best = Some((from, to));
+            }
+        }
+    }
+    match best {
+        Some((from, to)) => format!("{}[card]{}", &candidate[..from], &candidate[to..]),
+        None => candidate.to_owned(),
+    }
 }
 
 /// The Luhn checksum over the digits of `candidate`, ignoring spaces and dashes.
