@@ -68,6 +68,25 @@ impl Route<'_> {
             _ => Caller::Admin,
         }
     }
+
+    /// The method and path template, for logs. The ids in a path come from the client and may
+    /// be anything (an email, a pasted token), so a log names the route, never the path.
+    #[must_use]
+    pub fn operation(&self) -> &'static str {
+        match self {
+            Self::Health => "GET /health",
+            Self::CreateReport => "POST /v1/reports",
+            Self::PutAttachment { .. } => "PUT /v1/reports/{id}/attachments/{att_id}",
+            Self::ListReports => "GET /v1/reports",
+            Self::GetReport { .. } => "GET /v1/reports/{id}",
+            Self::PatchReport { .. } => "PATCH /v1/reports/{id}",
+            Self::GetAttachment { .. } => "GET /v1/reports/{id}/attachments/{att_id}",
+            Self::ListColonies => "GET /v1/colonies",
+            Self::CreateColony => "POST /v1/colonies",
+            Self::EnrolTester => "POST /v1/testers",
+            Self::RevokeTester { .. } => "DELETE /v1/testers/{id}",
+        }
+    }
 }
 
 /// Why no route matched.
@@ -173,6 +192,43 @@ pub fn route<'a>(method: &str, path: &'a str) -> Result<Route<'a>, Miss> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn should_name_each_route_by_its_template_without_the_ids_in_the_path() {
+        let paths = [
+            ("GET", "/health"),
+            ("POST", "/v1/reports"),
+            (
+                "PUT",
+                "/v1/reports/ada@example.com/attachments/secret-token",
+            ),
+            ("GET", "/v1/reports"),
+            ("GET", "/v1/reports/ada@example.com"),
+            ("PATCH", "/v1/reports/ada@example.com"),
+            (
+                "GET",
+                "/v1/reports/ada@example.com/attachments/secret-token",
+            ),
+            ("GET", "/v1/colonies"),
+            ("POST", "/v1/colonies"),
+            ("POST", "/v1/testers"),
+            ("DELETE", "/v1/testers/ada@example.com"),
+        ];
+        for (method, path) in paths {
+            let operation = route(method, path).unwrap().operation();
+            assert!(operation.starts_with(&format!("{method} ")), "{operation}");
+            assert!(
+                !operation.contains("ada@") && !operation.contains("secret"),
+                "{operation}"
+            );
+            let template_segments = operation.split('/').count();
+            assert_eq!(
+                template_segments,
+                path.split('/').count(),
+                "{operation} for {path}"
+            );
+        }
+    }
 
     #[test]
     fn should_route_every_api_path_with_its_ids() {

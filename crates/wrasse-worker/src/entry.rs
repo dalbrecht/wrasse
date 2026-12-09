@@ -129,33 +129,33 @@ async fn fetch(mut request: Request, env: Env, _context: Context) -> Result<Resp
             return Ok(response);
         }
     };
-    let operation = format!("{method} {path}");
+    let operation = route.operation();
     if route == Route::Health {
         return json_response(200, &json!({ "status": "ok" }));
     }
     let bindings = match bindings(&env) {
         Ok(bindings) => bindings,
-        Err(detail) => return internal_error(&request_id, &operation, &detail),
+        Err(detail) => return internal_error(&request_id, operation, &detail),
     };
     if route.caller() == Caller::Admin {
         let token = match env.secret("WRASSE_ADMIN_TOKEN") {
             Ok(token) => token.to_string(),
             Err(error) => {
                 let detail = misconfigured(&format!("secret WRASSE_ADMIN_TOKEN: {error}"));
-                return internal_error(&request_id, &operation, &detail);
+                return internal_error(&request_id, operation, &detail);
             }
         };
         let headers = request.headers().clone();
         let header = |name: &str| headers.get(name).ok().flatten();
         if let Err(error) = StaticTokenAuth::new(&token).authorize(&header).await {
-            return error_response(&request_id, &operation, &error);
+            return error_response(&request_id, operation, &error);
         }
     }
     match serve(route, &mut request, &bindings).await {
         Ok(response) => Ok(response),
-        Err(Failure::Server(error)) => error_response(&request_id, &operation, &error),
+        Err(Failure::Server(error)) => error_response(&request_id, operation, &error),
         Err(Failure::Runtime(error)) => {
-            log_failure(&request_id, &operation, 500, &json!(error.to_string()));
+            log_failure(&request_id, operation, 500, &json!(error.to_string()));
             let body = json!({ "error": { "code": "internal", "message":
                 format!("the Worker failed to handle the request; retry, and quote request id {request_id} if it persists") } });
             json_response(500, &body)
