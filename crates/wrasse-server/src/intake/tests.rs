@@ -520,3 +520,17 @@ fn should_refuse_a_report_that_redaction_grows_past_the_body_limit() {
     assert!(error.to_string().contains("redacted report"));
     assert_eq!(block_on(fixture.meta.report(REPORT_ID)).unwrap(), None);
 }
+
+#[test]
+fn should_refuse_a_report_that_redaction_grows_a_field_past_its_limit() {
+    let fixture = Fixture::new();
+    let mut body = report_with_id(REPORT_ID);
+    // 571 six-character addresses fit the note's 4000 characters; as `[email]` they do not.
+    body["note"] = "a@b.cc ".repeat(571).trim_end().into();
+    let error = fixture.create(&body).unwrap_err();
+    assert_eq!(
+        (error.status(), error.code(), error.field()),
+        (400, "invalid_report", Some("note"))
+    );
+    assert_eq!(block_on(fixture.meta.report(REPORT_ID)).unwrap(), None);
+}

@@ -32,7 +32,9 @@ ports from part 1.
   (built-ins plus `[[redaction]]`; `Redactor::default()` is the built-ins alone). Every new
   report is redacted before it is stored, and the stored payload is the redacted report
   re-serialized, not the body as sent, so an old or faulty client cannot persist an address or
-  token (Codex review on PR #27). A report that redaction grows past the body limit gets `413`.
+  token (Codex review on PR #27). A report that redaction grows past the body limit gets `413`, and one whose field it grows
+  past that field's limit (the note's 4000 characters) gets `400`, so neither reaches the
+  store's column checks as a retryable failure.
 - **`intake::put_attachment` (`PUT /v1/reports/{id}/attachments/{att_id}`).**
   - It refuses bytes over the limit (`413`), or a count unlike the declared size (`400`).
   - It answers `404` for another tester's report or an unknown attachment, and `410` once
@@ -53,8 +55,8 @@ ports from part 1.
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p wrasse-server` | 55 unit tests and 19 migration tests pass |
-| `make ci-rs` | passes; `wrasse-server` 1125 of 1125 lines covered (floor 100%) |
+| `cargo test -p wrasse-server` | 56 unit tests and 19 migration tests pass |
+| `make ci-rs` | passes; `wrasse-server` 1126 of 1126 lines covered (floor 100%) |
 | `make ci-deps DEP_AGE_BASE=origin/main` | 7 added versions, all at least 72 h old |
 
 ## Not verified

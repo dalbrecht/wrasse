@@ -188,9 +188,13 @@ async fn check_rate_limit(
 /// columns nor the stored payload keep anything the rules match, even when the device did not
 /// redact.
 ///
+/// A replacement can be longer than what it replaces, so the redacted report is checked again.
+///
 /// # Errors
-/// [`ServerError::PayloadTooLarge`] when redaction grew the report past the body limit (a
-/// replacement can be longer than what it replaces), since the store caps the payload there.
+/// - [`ServerError::PayloadTooLarge`] when redaction grew the report past the body limit, since
+///   the store caps the payload there;
+/// - [`ServerError::InvalidReport`] when redaction grew a field past its own limit (the note's
+///   4000 characters, say), which the store's column checks would also refuse.
 fn redacted_payload(
     report: &mut FeedbackReport,
     config: &ServerConfig,
@@ -207,6 +211,7 @@ fn redacted_payload(
             limit: u64::try_from(limit).unwrap_or(u64::MAX),
         });
     }
+    FeedbackReport::from_json(&payload)?;
     Ok(payload)
 }
 
