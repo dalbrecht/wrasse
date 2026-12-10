@@ -16,20 +16,24 @@ without the form (Task 4.3).
 - **`Wrasse`** (main actor): `configure(_:tokenStore:)`, `enrol(testerToken:tokenStore:)`,
   `present()`, `formDidClose()`, `screenChanged(_:)` and `log(_:level:)`. An app's form, or the
   default form in Task 4.3, plugs in through `formPresenter`; the system-screenshot prompt
-  through `screenshotPrompt`.
+  through `screenshotPrompt`. A form finishes the report through the public `attach`,
+  `prepare`, `submit` and `discard`, and `flushQueue()` uploads off the main actor; a call
+  before `configure` throws `WrasseKitError.notConfigured`, which says what to do.
 - **`WrasseConfiguration`** writes the core's `WrasseConfig` JSON. The queue defaults to
   `Application Support/Wrasse/queue`.
 - **`KeychainTokenStore`** keeps the tester token as a generic password with
   `AfterFirstUnlockThisDeviceOnly`, so it is never synced or restored to another device. Its
   errors name the operation and the next step.
 - **Triggers.** `TriggerGate` holds the rules from `capture-trigger`: nothing fires without a
-  tester token or while the form is up, a system screenshot offers a prompt instead of opening
+  tester token or while the form is up, the sensors don't even start without a token, a system screenshot offers a prompt instead of opening
   the form, and an app can turn Pencil double-tap off. `ShakeDetector` asks for three jolts
   over 2 g that change direction within 0.8 s, then rests 1.5 s. On iOS, `TriggerMonitor` feeds
   it from Core Motion at 30 Hz, watches `userDidTakeScreenshotNotification` and, from iOS 17.5,
   adds a `UIPencilInteraction` to the key window.
 - **Capture.** The key window is drawn with `drawHierarchy(afterScreenUpdates: false)` before
-  anything else, so the form never appears in its own screenshot. If the core refuses the
+  anything else, so the form never appears in its own screenshot. After a system screenshot
+  the window is captured when the prompt is offered, not when the tester accepts it, so the
+  report shows the screen they took rather than the prompt or a later screen. If the core refuses the
   image, the draft opens without it (`capture-screenshot`) and the reason goes to the log
   buffer.
 - **`ReportSession`** mints the ULID (`SecRandomCopyBytes`), builds the trigger JSON with the
@@ -47,13 +51,18 @@ without the form (Task 4.3).
 The unit tests cover the configuration JSON byte for byte, the Keychain query and attributes,
 every trigger rule, ULID vectors, the shake detector, the trigger JSON byte for byte, the
 session against the real core (attach, prepare, submit to the queue, a refused screenshot) and
-the facade's flow on the main actor.
+the facade's flow on the main actor: sensors off without a tester, the screenshot kept from the
+prompt, and a custom form's attach, prepare, submit, discard and flush through the public API
+alone (`PublicAPITests.swift` has no `@testable` import).
 
 ## Not verified
 
 - **Sensors and capture on a device.** Shake, the screenshot notification, Pencil double-tap
   and `drawHierarchy` need hardware and a running app; Task 4.4 walks them on the example app.
   No local machine here builds Swift, so the macOS CI lane is the only compiler.
+- **The system screenshot itself.** WrasseKit captures its own window at the moment iOS
+  reports the screenshot; reading the system image would need photo-library access. Task 4.4
+  checks on a device that the two match.
 - **The Keychain.** `SecItem*` calls need a signed app with a Keychain entitlement; the tests
   check the query and attributes, not the calls.
 - **Device model and locale helpers** (`modelIdentifier`, `localeIdentifier`,

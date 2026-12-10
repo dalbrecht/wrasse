@@ -14,7 +14,8 @@ import WrasseFFI
 @MainActor
 public enum Wrasse {
     /// Shows the form for a report a trigger opened. The default form (Task 4.3) sets this; an
-    /// app with its own form sets it instead and finishes the report through the core.
+    /// app with its own form sets it instead and finishes the report with `submit(_:form:)` or
+    /// `discard(_:)`, then calls `formDidClose()`.
     public static var formPresenter: (@MainActor (PendingReport) -> Void)?
 
     /// Offers to report a system screenshot. It gets the action that opens the form, to call
@@ -27,6 +28,11 @@ public enum Wrasse {
     static var capture: @MainActor () -> Data? = { PlatformScreen.keyWindowPNG() }
     static var currentDevice: @MainActor () -> DeviceSnapshot = { PlatformScreen.deviceSnapshot() }
     static var clock: () -> Date = { Date() }
+    static var makeTriggers: @MainActor (WrasseConfiguration) -> (any TriggerSource)? = {
+        PlatformTriggers.make(configuration: $0) { event in
+            Wrasse.handle(event)
+        }
+    }
 
     /// Starts Wrasse for this build, reading the tester's token from `tokenStore`. Without a
     /// token every trigger stays off, which is how production builds ship.
@@ -40,11 +46,15 @@ public enum Wrasse {
         let token = try tokenStore.readToken()
         let started = try ReportSession(configuration: configuration, testerToken: token)
         monitor?.stop()
+        monitor = nil
         session = started
         isPresenting = false
-        monitor = PlatformTriggers.make(configuration: configuration) { event in
-            Wrasse.handle(event)
+        // Without a tester the sensors stay off, so production users pay nothing for Wrasse;
+        // `enrol` configures again once a token arrives.
+        guard started.hasTesterToken else {
+            return
         }
+        monitor = makeTriggers(configuration)
         monitor?.start()
     }
 
@@ -98,14 +108,35 @@ public enum Wrasse {
         case .ignore:
             return
         case .offerPrompt:
-            screenshotPrompt?({ Wrasse.handle(.manual) })
+            // The screen as the tester took it: by the time they accept, the screen may have
+            // moved on and the prompt may still be on it (ruling `capture-screenshot`).
+            let screenshot = capture()
+            screenshotPrompt?({ Wrasse.acceptScreenshotPrompt(screenshot) })
         case .present:
-            open(session)
+            open(session, screenshot: capture())
         }
     }
 
-    /// Captures the screen before anything else draws, opens a draft and hands it to the form.
-    private static func open(_ session: ReportSession) {
+    /// Opens the form with the screenshot kept when the prompt was offered, if the rules still
+    /// allow it: the form may have opened another way in the meantime.
+    static func acceptScreenshotPrompt(_ screenshot: Data?) {
+        guard let session else {
+            return
+        }
+        let action = TriggerGate.action(
+            for: .manual,
+            hasTesterToken: session.hasTesterToken,
+            isPresenting: isPresenting,
+            isPencilDoubleTapEnabled: session.configuration.isPencilDoubleTapEnabled
+        )
+        if action == .present {
+            open(session, screenshot: screenshot)
+        }
+    }
+
+    /// Opens a draft with the screenshot taken before anything else drew, and hands it to the
+    /// form.
+    private static func open(_ session: ReportSession, screenshot: Data?) {
         guard let formPresenter else {
             session.core.logLine(
                 level: .warn,
@@ -113,7 +144,6 @@ public enum Wrasse {
             )
             return
         }
-        let screenshot = capture()
         do {
             let pending = try session.begin(
                 at: clock(),
@@ -124,6 +154,85 @@ public enum Wrasse {
             formPresenter(pending)
         } catch {
             session.core.logLine(level: .error, message: "Wrasse couldn't open a report: \(error)")
+        }
+    }
+}
+
+extension Wrasse {
+    /// Builds, redacts and validates the report as `submit` would, without queueing it: for a
+    /// form that shows the tester what will be sent.
+    ///
+    /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Draft` for a report that is
+    ///   already closed or a kind the configuration doesn't offer.
+    public static func prepare(_ report: PendingReport, form: ReportForm) throws -> PreparedReport {
+        try configuredSession().core.prepare(draft: report.draft, form: form)
+    }
+
+    /// Adds an attachment, such as the marked-up screenshot, to an open report.
+    ///
+    /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Draft` for a closed report, an
+    ///   empty or oversized attachment, or too many attachments.
+    public static func attach(
+        _ bytes: Data,
+        to report: PendingReport,
+        kind: AttachmentType,
+        mime: String,
+        isAnnotated: Bool? = nil
+    ) throws {
+        try configuredSession().core.attach(
+            draft: report.draft,
+            kind: kind,
+            mime: mime,
+            bytes: bytes,
+            annotated: isAnnotated
+        )
+    }
+
+    /// Queues the report and closes it. Nothing is sent until `flushQueue()`; on any error the
+    /// report stays open, so the call can be retried.
+    ///
+    /// - Throws: `WrasseKitError.notConfigured`, `WrasseError.Draft` for a closed report or a
+    ///   kind the configuration doesn't offer, or `WrasseError.Queue` when storage fails.
+    public static func submit(_ report: PendingReport, form: ReportForm) throws -> SubmitResult {
+        try configuredSession().core.submit(draft: report.draft, form: form)
+    }
+
+    /// Closes a report without sending it. Discarding a closed report does nothing.
+    public static func discard(_ report: PendingReport) {
+        session?.core.discard(draft: report.draft)
+    }
+
+    /// Uploads every queued report that is due, off the main actor. A server that is down or
+    /// refuses a report is not an error: the result says what was sent, dropped and kept.
+    ///
+    /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Queue` when storage fails.
+    public static func flushQueue() async throws -> FlushResult {
+        let core = try configuredSession().core
+        let now = TriggerPayload.timestamp(clock())
+        return try await Task.detached {
+            try core.flushQueue(now: now)
+        }
+        .value
+    }
+
+    private static func configuredSession() throws -> ReportSession {
+        guard let session else {
+            throw WrasseKitError.notConfigured
+        }
+        return session
+    }
+}
+
+/// Misuse of the facade, as opposed to a failure in the core.
+public enum WrasseKitError: Error, Equatable, LocalizedError {
+    /// A report call came before `Wrasse.configure`.
+    case notConfigured
+
+    /// What happened and what to do next.
+    public var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            "Wrasse isn't configured yet. Call Wrasse.configure at launch, before any report call."
         }
     }
 }
