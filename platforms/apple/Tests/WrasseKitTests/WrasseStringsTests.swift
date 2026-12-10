@@ -26,6 +26,12 @@ struct WrasseStringsTests {
         #expect(stale.contains("Cancel and report again."))
     }
 
+    @Test func shouldSayHowToRecoverWhenMarkupCanNotBeSaved() {
+        #expect(WrasseStrings.markupFailed.hasSuffix("Tap Done to try again."))
+        #expect(!WrasseStrings.markupFailed.contains("\\"))
+        #expect(WrasseStrings.markupHint.hasSuffix("drag over the screenshot."))
+    }
+
     @Test func shouldNameTheAppsTeamInTheConsentText() {
         let body = WrasseStrings.consentBody(appName: "Away Team")
         #expect(body.hasPrefix("A report sends a screenshot you can mark up, your note,"))

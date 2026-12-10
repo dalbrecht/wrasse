@@ -43,5 +43,6 @@
 | [Task 4.2 WrasseKit package](verification/2026-12-10-phase-4-wrassekit.md) | Verification | historical |
 | [Task 4.3 part 1: form model, consent and palette](verification/2026-12-10-phase-4-form-model.md) | Verification | historical |
 | [Task 4.3 part 2: form screens, strings and presenter](verification/2026-12-10-phase-4-form-screens.md) | Verification | historical |
+| [Task 4.3 part 3: screenshot markup](verification/2026-12-10-phase-4-markup.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

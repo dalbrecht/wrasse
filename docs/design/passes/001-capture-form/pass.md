@@ -95,6 +95,9 @@ cells of the rulings below.
 | Waiting banner | 1 report waiting to send. / {n} reports waiting to send. |
 | Markup title / Done | Mark Up / Done |
 | Markup tools added | Box, Blur |
+| Markup canvas (VoiceOver) | Screenshot, marked up / Draw with the tool picker, or choose Box or Blur and drag over the screenshot. |
+| Thumbnail hint (VoiceOver) | Opens the screenshot to mark it up. |
+| Markup not saved | Wrasse couldn't save your markup, so the screenshot hasn't changed. Tap Done to try again. / OK |
 | Consent title | Before your first report |
 | Consent body | A report sends a screenshot you can mark up, your note, the app's version and build, the screen you were on, your device model and OS, and, if you leave them on, recent app logs. It goes to {app name}'s team and is deleted once they have dealt with it. |
 | Consent actions | Continue / Not now |

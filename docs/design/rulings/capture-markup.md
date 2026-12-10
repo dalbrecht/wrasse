@@ -27,9 +27,15 @@ amendments:
       - kind: unit-test
         ref: PublicAPI.shouldSendOnlyTheScreenshotTheTesterApproved
         platform: ios
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS markup built (Task 4.3): blur is averaged into the pixels before upload."
+    change: none
+    replaces: none
+    assertions:
+      - kind: unit-test
+        ref: ScreenshotMarkupTests.shouldBakeBlurIntoTheUploadedPixels
+        platform: ios
 ---
 The platform's own drawing tools win where they exist (PencilKit, Windows Ink); Wrasse draws only what the platform lacks. Blur is how a tester hides private data, so it must never be reversible in the uploaded file.
-
-Assertions to add with the rest of Task 4.3:
-
-- `should bake blur into the uploaded pixels`

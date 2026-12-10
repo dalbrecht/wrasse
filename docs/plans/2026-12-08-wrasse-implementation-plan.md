@@ -209,8 +209,9 @@ shells; 11 hardening and the open-source release.
   markup with blur, kind and severity, note with dictation, logs toggle, consent on first run,
   Send closes at once — test: snapshot tests via the CI baseline job; rulings' assertions.
   Split in four PRs: (1) the form's model, consent flow and colour palette; (2) the SwiftUI
-  screens, strings and the UIKit presenter; (3) snapshot tests with the CI baseline job;
-  (4) PencilKit markup with box and blur.
+  screens, strings and the UIKit presenter; (3) PencilKit markup with box and blur;
+  (4) snapshot tests with the CI baseline job, rendered by an Xcode-built iOS host (a
+  `swift test` run on macOS draws the Mac form and can't compile the colour catalogue).
 - [ ] **Task 4.4:** `examples/ios` app wired to a dev Worker; flip the iOS cells of the step 4.1
   records to shipped; `arch-11` §3 and `arch-07` §9 audits recorded in the verification doc.
 - [ ] **Task 4.5:** Exit check: 10 real reports from a TestFlight build land with screenshots

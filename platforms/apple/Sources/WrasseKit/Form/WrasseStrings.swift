@@ -41,6 +41,34 @@ enum WrasseStrings {
         String(localized: "Send it to the team with a note about what you saw.", bundle: .module)
     }
     static var promptReport: String { String(localized: "Report", bundle: .module) }
+    static var ok: String { String(localized: "OK", bundle: .module) }
+    static var markupTitle: String { String(localized: "Mark Up", bundle: .module) }
+    static var box: String { String(localized: "Box", bundle: .module) }
+    static var blur: String { String(localized: "Blur", bundle: .module) }
+    static var markupCanvas: String {
+        String(localized: "Screenshot, marked up", bundle: .module)
+    }
+    static var markupHint: String {
+        String(
+            localized: """
+                Draw with the tool picker, or choose Box or Blur and drag over the \
+                screenshot.
+                """,
+            bundle: .module
+        )
+    }
+    static var thumbnailHint: String {
+        String(localized: "Opens the screenshot to mark it up.", bundle: .module)
+    }
+    static var markupFailed: String {
+        String(
+            localized: """
+                Wrasse couldn't save your markup, so the screenshot hasn't changed. Tap Done \
+                to try again.
+                """,
+            bundle: .module
+        )
+    }
 
     /// The consent sheet's body, naming the app whose team receives reports.
     static func consentBody(appName: String) -> String {
