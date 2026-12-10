@@ -35,5 +35,6 @@
 | [Task 3.3 store contract suite](verification/2026-12-09-phase-3-store-contract.md) | Verification | historical |
 | [Task 3.4 part 1: SQL MetaStore](verification/2026-12-09-phase-3-sql-store.md) | Verification | historical |
 | [Task 3.4 part 2: Worker D1 and R2 adapters](verification/2026-12-09-phase-3-worker-stores.md) | Verification | historical |
+| [Task 3.4 part 3: Worker API, auth and Cron](verification/2026-12-09-phase-3-worker-api.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

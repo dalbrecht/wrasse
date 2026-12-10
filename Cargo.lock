@@ -2266,9 +2266,13 @@ dependencies = [
 name = "wrasse-worker"
 version = "0.0.0"
 dependencies = [
+ "futures-util",
  "jiff",
+ "serde",
  "serde_json",
+ "thiserror",
  "worker",
+ "wrasse-core",
  "wrasse-server",
 ]
 

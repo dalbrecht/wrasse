@@ -22,10 +22,14 @@ contract = []
 
 [dependencies]
 jiff.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+wrasse-core.workspace = true
 wrasse-server = { path = "../wrasse-server" }
 
 # Only the wasm build links the Workers runtime; native builds (tests, coverage) compile the
 # pure modules alone.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+futures-util = { version = "0.3.31", default-features = false }
 worker = { version = "0.9.0", features = ["d1"] }
