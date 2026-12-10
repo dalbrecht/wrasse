@@ -14,7 +14,15 @@ modes:
       dark:
         - "@media (prefers-color-scheme: dark) :root:not([data-appearance='light'])"
         - ":root[data-appearance='dark']"
+naming:
+  # A host app that uses Airframe has its own DesignTokens; Wrasse's must not clash with it.
+  swift: WrasseTokens.{camel}
 platforms:
+  apple:
+    emit: [swift, colorsets]
+    out:
+      swift: platforms/apple/Sources/WrasseKit/Generated/WrasseTokens.swift
+      colorsets: platforms/apple/Sources/WrasseKit/Resources/WrasseTokens.xcassets/Tokens
   web:
     emit: [css]
     out:

@@ -4,7 +4,41 @@
 
 ## Rulings
 
-No rulings yet.
+### [Capture consent](../../rulings/capture-consent.md)
+
+Status: proposed.
+
+The same content as a sheet on the form window before the first form.
+
+### [Capture kind and severity](../../rulings/capture-kind-and-severity.md)
+
+Status: proposed.
+
+A segmented control for the kinds and a pop-up button for severity, shown only for Bug.
+
+### [Capture markup](../../rulings/capture-markup.md)
+
+Status: proposed.
+
+A draw layer over the screenshot, PencilKit where available, with box and blur added; blur is baked into the pixels.
+
+### [Capture screenshot](../../rulings/capture-screenshot.md)
+
+Status: proposed.
+
+Capture the content view with bitmapImageRepForCachingDisplay when the trigger fires; no screen-recording permission.
+
+### [Capture send and queue](../../rulings/capture-send-and-queue.md)
+
+Status: proposed.
+
+Send queues and closes the window at once; uploads in the background. The same banner and waiting list.
+
+### [Capture trigger](../../rulings/capture-trigger.md)
+
+Status: proposed.
+
+Command-Shift-F and Help > Send Feedback open the form in its own window. Off unless a tester token is present.
 
 ## Primer
 

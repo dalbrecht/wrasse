@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="868" height="1228" viewBox="0 0 868 1228" role="img" aria-label="Send feedback — tablet">
+<title>Send feedback — tablet</title>
+<rect class="card" x="0" y="0" width="868" height="1228" fill="#FFFFFF"/>
+<rect class="parent" x="34" y="34" width="800" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="90" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="170" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="250" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="330" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="410" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="490" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="570" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="650" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="730" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="810" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="890" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="970" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="parent" x="34" y="1050" width="800" height="72" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<rect class="scrim" x="24" y="24" width="820" height="1180" rx="20" fill="#808080" fill-opacity="0.4"/>
+<rect class="panel" x="24" y="201" width="820" height="1003" rx="20" fill="#FFFFFF" stroke="#9A9A92" stroke-width="2"/>
+<rect class="region" x="34" y="211" width="800" height="48" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="224" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">toolbar</text>
+<text class="name" x="828" y="221" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">toolbar</text>
+<rect class="region" x="38" y="227" width="258.5" height="28" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="46" y="245" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Cancel</text>
+<text class="name" x="290.5" y="237" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">cancel</text>
+<rect class="region" x="304.5" y="227" width="258.5" height="28" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="312.5" y="245" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Form title</text>
+<text class="name" x="557.5" y="237" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">title</text>
+<rect class="region" x="571.5" y="227" width="258.5" height="28" rx="4" fill="#C9C9C1" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="579.5" y="245" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Send</text>
+<text class="name" x="824" y="237" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">send</text>
+<defs><clipPath id="sb-clip"><rect x="34" y="267" width="800" height="927"/></clipPath></defs>
+<g clip-path="url(#sb-clip)">
+<rect class="region" x="34" y="267" width="800" height="160" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<path class="placeholder" d="M34 267 L834 427 M834 267 L34 427" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="351" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Screenshot thumbnail with marks</text>
+<text class="name" x="828" y="277" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">thumbnail</text>
+<rect class="region" x="34" y="435" width="800" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="461" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Kind picker: bug, idea, UX, question</text>
+<text class="name" x="828" y="445" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">kind</text>
+<rect class="region" x="34" y="487" width="800" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="513" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Severity, for a bug only</text>
+<text class="name" x="828" y="497" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">severity</text>
+<rect class="region" x="34" y="539" width="800" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="565" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Note with system dictation</text>
+<text class="name" x="828" y="549" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">note</text>
+<rect class="region" x="34" y="591" width="800" height="44" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="617" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Include logs, on by default</text>
+<text class="name" x="828" y="601" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">logs</text>
+<rect class="region" x="34" y="643" width="800" height="56" rx="4" fill="#ECECE6" stroke="#9A9A92" stroke-width="1"/>
+<text class="label" x="42" y="675" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#2E3135">Reports waiting to send</text>
+<text class="name" x="828" y="653" text-anchor="end" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#5B5F66">waiting</text>
+</g>
+<rect class="frame" x="24" y="24" width="820" height="1180" rx="20" fill="none" stroke="#9A9A92" stroke-width="2"/>
+</svg>

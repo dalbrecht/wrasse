@@ -4,7 +4,41 @@
 
 ## Rulings
 
-No rulings yet.
+### [Capture consent](../../rulings/capture-consent.md)
+
+Status: proposed.
+
+The same content as a ContentDialog before the first form.
+
+### [Capture kind and severity](../../rulings/capture-kind-and-severity.md)
+
+Status: proposed.
+
+A SelectorBar for the kinds and a ComboBox for severity, shown only for Bug.
+
+### [Capture markup](../../rulings/capture-markup.md)
+
+Status: proposed.
+
+An InkCanvas over the screenshot with box, arrow and blur added, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+
+### [Capture screenshot](../../rulings/capture-screenshot.md)
+
+Status: proposed.
+
+Capture the root with RenderTargetBitmap (WinUI 3) when the trigger fires.
+
+### [Capture send and queue](../../rulings/capture-send-and-queue.md)
+
+Status: proposed.
+
+Send queues and closes at once; uploads in the background. The same banner and waiting list.
+
+### [Capture trigger](../../rulings/capture-trigger.md)
+
+Status: proposed.
+
+Ctrl+Shift+F and Help > Send Feedback open the form. Off unless a tester token is present.
 
 ## Primer
 

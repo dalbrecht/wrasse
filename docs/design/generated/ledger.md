@@ -4,4 +4,61 @@
 
 One row per pattern. Read its row before changing the UI it names.
 
-No rulings yet.
+## Proposed
+
+| Pattern | Owner | iOS and iPadOS | Android | Mac | Windows | Web | Assertions | Open defects |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Capture consent](../rulings/capture-consent.md) | system | · | · | · | · | · | 0 | - |
+| [Capture kind and severity](../rulings/capture-kind-and-severity.md) | system | · | · | · | · | · | 0 | - |
+| [Capture markup](../rulings/capture-markup.md) | split | · | · | · | · | · | 0 | - |
+| [Capture screenshot](../rulings/capture-screenshot.md) | system | · | · | · | · | · | 0 | - |
+| [Capture send and queue](../rulings/capture-send-and-queue.md) | system | · | · | · | · | · | 0 | - |
+| [Capture trigger](../rulings/capture-trigger.md) | split | · | · | · | · | · | 0 | - |
+
+### Capture consent
+
+- iOS and iPadOS: The first trigger presents a sheet listing what a report carries (screenshot, note, build, screen, device and, when on, logs), where it goes and how long it is kept, with Continue and Not now. Continue stores the agreement on the device and opens the form; Not now closes and sends nothing, and the next trigger asks again. The wording comes from one copy deck shared by every platform.
+- Android: The same content as a full-screen dialog before the first form.
+- Mac: The same content as a sheet on the form window before the first form.
+- Windows: The same content as a ContentDialog before the first form.
+- Web: The same content as a native dialog element before the first form.
+
+### Capture kind and severity
+
+- iOS and iPadOS: A segmented Picker with the app's kinds (default Bug, Idea, UX, Question), Bug first and selected. Severity is a Picker (menu style) that appears only for Bug, optional and starts unset, since the core accepts a bug without one. Labels come from the app configuration, never hard-coded.
+- Android: A segmented button row for the kinds and an exposed dropdown for severity, shown only for Bug.
+- Mac: A segmented control for the kinds and a pop-up button for severity, shown only for Bug.
+- Windows: A SelectorBar for the kinds and a ComboBox for severity, shown only for Bug.
+- Web: A radio group styled as segments for the kinds and a select for severity, shown only for Bug.
+
+### Capture markup
+
+- iOS and iPadOS: Tapping the thumbnail pushes a full-size canvas with PencilKit (PKCanvasView) over the screenshot and the system tool picker (PKToolPicker), so pen, colour and eraser look and behave as in Notes. Wrasse adds two tools beside the picker: box and blur. Blur is applied to the pixels before upload, never as a layer that can be lifted. Undo follows the system shortcut and gesture. Done returns to the form with the marked image as the thumbnail.
+- Android: A Compose canvas over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+- Mac: A draw layer over the screenshot, PencilKit where available, with box and blur added; blur is baked into the pixels.
+- Windows: An InkCanvas over the screenshot with box, arrow and blur added, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+- Web: A canvas layer over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+
+### Capture screenshot
+
+- iOS and iPadOS: Capture the key window with UIGraphicsImageRenderer and drawHierarchy(afterScreenUpdates: false) the moment the trigger fires, before the form appears, so the form is never in the picture. A system screenshot the tester answered the prompt for is used as taken. No screen-recording permission is asked for.
+- Android: Capture the window with PixelCopy when the trigger fires, before the form appears.
+- Mac: Capture the content view with bitmapImageRepForCachingDisplay when the trigger fires; no screen-recording permission.
+- Windows: Capture the root with RenderTargetBitmap (WinUI 3) when the trigger fires.
+- Web: Capture the page with DOM-to-image, or canvas.toBlob() for a canvas or WebGL surface (preserveDrawingBuffer), when the trigger fires.
+
+### Capture send and queue
+
+- iOS and iPadOS: Send hands the report to the core queue and dismisses the sheet at once, with no spinner and no confirmation dialog; upload happens in the background (a background URLSession task). A failed or offline upload stays queued and retries with the core's backoff. When reports are waiting, the form shows a banner with the count that opens the waiting list. A rejected report (401, 413) shows a local notification that names the next step.
+- Android: Send queues and closes at once; WorkManager uploads with a network constraint. The same banner and waiting list.
+- Mac: Send queues and closes the window at once; uploads in the background. The same banner and waiting list.
+- Windows: Send queues and closes at once; uploads in the background. The same banner and waiting list.
+- Web: Send queues in IndexedDB and closes at once; uploads when online (see issue #22). The same banner and waiting list.
+
+### Capture trigger
+
+- iOS and iPadOS: Shake opens the form (motionEnded on the key window). After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
+- Android: Shake (SensorManager accelerometer) opens the form; test builds also post a persistent Report notification. The host app can call Wrasse.present(). Off unless a tester token is present.
+- Mac: Command-Shift-F and Help > Send Feedback open the form in its own window. Off unless a tester token is present.
+- Windows: Ctrl+Shift+F and Help > Send Feedback open the form. Off unless a tester token is present.
+- Web: Ctrl+Shift+F (Command-Shift-F on a Mac), and on preview deploys a floating Report button, open the form. Off unless a tester token is present.

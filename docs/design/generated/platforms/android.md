@@ -4,7 +4,41 @@
 
 ## Rulings
 
-No rulings yet.
+### [Capture consent](../../rulings/capture-consent.md)
+
+Status: proposed.
+
+The same content as a full-screen dialog before the first form.
+
+### [Capture kind and severity](../../rulings/capture-kind-and-severity.md)
+
+Status: proposed.
+
+A segmented button row for the kinds and an exposed dropdown for severity, shown only for Bug.
+
+### [Capture markup](../../rulings/capture-markup.md)
+
+Status: proposed.
+
+A Compose canvas over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+
+### [Capture screenshot](../../rulings/capture-screenshot.md)
+
+Status: proposed.
+
+Capture the window with PixelCopy when the trigger fires, before the form appears.
+
+### [Capture send and queue](../../rulings/capture-send-and-queue.md)
+
+Status: proposed.
+
+Send queues and closes at once; WorkManager uploads with a network constraint. The same banner and waiting list.
+
+### [Capture trigger](../../rulings/capture-trigger.md)
+
+Status: proposed.
+
+Shake (SensorManager accelerometer) opens the form; test builds also post a persistent Report notification. The host app can call Wrasse.present(). Off unless a tester token is present.
 
 ## Primer
 

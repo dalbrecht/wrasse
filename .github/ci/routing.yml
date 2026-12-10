@@ -52,6 +52,8 @@ ui: # make ci-ui — Airframe tokens over reef-ui, Starboard screens, Gantry rul
   - "gantry.yaml"
   - "scripts/uijig.sh"
   - "packages/web/src/**"
+  - "platforms/apple/Sources/WrasseKit/Generated/**"
+  - "platforms/apple/Sources/WrasseKit/Resources/WrasseTokens.xcassets/**"
 
 apple: # make ci-apple — Swift package tests and UniFFI Swift drift (macOS runner)
   - "platforms/apple/**"
