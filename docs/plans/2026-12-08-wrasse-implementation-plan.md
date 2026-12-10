@@ -205,7 +205,7 @@ shells; 11 hardening and the open-source release.
 - [x] **Task 4.2:** `WrasseKit` package: `Wrasse.configure`, shake trigger, screenshot prompt,
   Pencil double-tap, key-window capture, Keychain token store — test: unit tests for the glue;
   manual verification for sensors and capture.
-- [ ] **Task 4.3:** Default form in SwiftUI from the Airframe tokens: thumbnail, PencilKit
+- [x] **Task 4.3:** Default form in SwiftUI from the Airframe tokens: thumbnail, PencilKit
   markup with blur, kind and severity, note with dictation, logs toggle, consent on first run,
   Send closes at once — test: snapshot tests via the CI baseline job; rulings' assertions.
   Split in four PRs: (1) the form's model, consent flow and colour palette; (2) the SwiftUI

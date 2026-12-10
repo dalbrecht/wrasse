@@ -31,7 +31,7 @@ worktree-gc: ## Remove merged, gone and idle agent worktrees; report the rest (A
 
 # ---- Wrasse CI gate (CI calls only these targets; lanes are in .github/ci/routing.yml) ----
 .PHONY: gen-schema ci ci-deps ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards golden \
-	gen-bindings check-bindings wasm check-wasm xcframework ios-build aar coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
+	gen-bindings check-bindings wasm check-wasm xcframework ios-build ios-snapshots aar coverage lint-standards spdx test-repo ui-generate ui-tools fmt lint test
 
 ci: ci-rs ci-js ci-ui ci-apple ci-android ci-windows ci-golden ci-standards ci-deps ## Everything CI runs
 
@@ -91,11 +91,14 @@ ui-generate: ## Format UIJig sources and regenerate the checked-in outputs
 ui-tools: ## Install the pinned UIJig CLIs (requires Go 1.27+)
 	bash scripts/uijig.sh install
 
-ci-apple: ## Swift package: binding drift, XCFramework, swift-format, warnings-as-errors, tests, iOS builds (macOS)
-	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && $(MAKE) xcframework && find platforms/apple/Sources platforms/apple/Tests -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 swift format lint --strict && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple && $(MAKE) ios-build)
+ci-apple: ## Swift package: binding drift, XCFramework, swift-format, warnings-as-errors, tests, iOS builds, iOS snapshots (macOS)
+	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && $(MAKE) xcframework && find platforms/apple/Sources platforms/apple/Tests -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 swift format lint --strict && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple && $(MAKE) ios-build && $(MAKE) ios-snapshots)
 
 xcframework: ## Build platforms/apple/build/WrasseFFIC.xcframework (iOS, iOS simulator, macOS; needs Xcode)
 	./scripts/build-xcframework.sh
+
+ios-snapshots: ## WrasseKit tests on the iOS simulator through Xcode, snapshots included (RECORD=1 re-records; CI only)
+	./scripts/ios-snapshots.sh
 
 ios-build: ## Build the Swift package against the XCFramework for an iOS device and the simulator
 	for platform in "iphoneos arm64-apple-ios17.0" "iphonesimulator arm64-apple-ios17.0-simulator"; do \

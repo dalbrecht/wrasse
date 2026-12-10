@@ -36,3 +36,6 @@ platforms/android/aar/build/
 platforms/android/aar/src/main/jniLibs/
 crates/wrasse-worker/wrangler.toml
 .wrangler/
+
+# Screens a snapshot test rendered that differ from their baseline (CI uploads them).
+platforms/apple/Tests/WrasseKitTests/__Snapshots__/*.failed.png

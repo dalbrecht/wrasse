@@ -58,7 +58,7 @@ public final class ReportFormModel {
     /// The marked-up screenshot, once the tester has drawn on it.
     public private(set) var markedUpScreenshot: Data?
     /// Why the last Send failed, if it did.
-    public private(set) var sendFailure: SendFailure?
+    public internal(set) var sendFailure: SendFailure?
 
     private var selectedKind: String
     private var isScreenshotAttached = false
