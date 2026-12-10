@@ -2197,7 +2197,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-cli"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "rustls",
  "serde",
@@ -2211,7 +2211,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-core"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "jiff",
  "jsonschema",
@@ -2224,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-ffi"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -2236,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-runtime"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "rustls",
  "serde_json",
@@ -2247,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-server"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -2260,11 +2260,11 @@ dependencies = [
 
 [[package]]
 name = "wrasse-sinks"
-version = "0.0.0"
+version = "1.0.0"
 
 [[package]]
 name = "wrasse-wasm"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -2274,7 +2274,7 @@ dependencies = [
 
 [[package]]
 name = "wrasse-worker"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "futures-util",
  "jiff",
