@@ -27,7 +27,8 @@ let package = Package(
     name: "Wrasse",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "WrasseFFI", targets: ["WrasseFFI"])
+        .library(name: "WrasseFFI", targets: ["WrasseFFI"]),
+        .library(name: "WrasseKit", targets: ["WrasseKit"]),
     ],
     targets: [
         nativeTarget,
@@ -36,6 +37,19 @@ let package = Package(
             dependencies: ["WrasseFFIC"],
             path: "Sources/WrasseFFI",
             linkerSettings: hostLibraryFlags
+        ),
+        .target(
+            name: "WrasseKit",
+            dependencies: ["WrasseFFI"],
+            path: "Sources/WrasseKit",
+            // The Airframe outputs join the build with the default form (Task 4.3), which also
+            // settles how a package reads its own colour catalogue.
+            exclude: ["Generated", "Resources"]
+        ),
+        .testTarget(
+            name: "WrasseKitTests",
+            dependencies: ["WrasseKit", "WrasseFFI"],
+            path: "Tests/WrasseKitTests"
         ),
         .testTarget(
             name: "WrasseFFITests",

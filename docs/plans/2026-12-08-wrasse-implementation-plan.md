@@ -202,7 +202,7 @@ shells; 11 hardening and the open-source release.
   `capture-kind-and-severity`, `capture-consent`, `capture-send-and-queue`, one cell per
   platform; Airframe tokens (form tokens only; host theming is at runtime per ADR 0006, not
   `overridable` tokens) and the Apple emitter — test: `make ci-ui`.
-- [ ] **Task 4.2:** `WrasseKit` package: `Wrasse.configure`, shake trigger, screenshot prompt,
+- [x] **Task 4.2:** `WrasseKit` package: `Wrasse.configure`, shake trigger, screenshot prompt,
   Pencil double-tap, key-window capture, Keychain token store — test: unit tests for the glue;
   manual verification for sensors and capture.
 - [ ] **Task 4.3:** Default form in SwiftUI from the Airframe tokens: thumbnail, PencilKit
