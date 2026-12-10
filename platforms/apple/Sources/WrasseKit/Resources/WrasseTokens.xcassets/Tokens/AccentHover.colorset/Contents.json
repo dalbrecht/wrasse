@@ -1,0 +1,38 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "display-p3",
+        "components": {
+          "alpha": "1.0000",
+          "blue": "0.4160",
+          "green": "0.3304",
+          "red": "0.1381"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "display-p3",
+        "components": {
+          "alpha": "1.0000",
+          "blue": "0.9871",
+          "green": "0.8850",
+          "red": "0.6746"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "airframe",
+    "version": 1
+  }
+}

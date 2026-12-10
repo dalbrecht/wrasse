@@ -1,0 +1,68 @@
+screens:
+  capture.consent:
+    title: Before your first report
+    area: capture
+    purpose: Say plainly what a report sends and where, once, before the first report, so the tester agrees knowingly.
+    presentation: sheet
+    status: proposed
+    states: [first-run]
+    layout:
+      - {region: heading, kind: header, label: What a report sends}
+      - region: contents
+        kind: list
+        item: {kind: text, label: One thing a report carries}
+      - {region: destination, kind: text, label: Where reports go and for how long}
+      - {region: continue, kind: primary-action, label: Continue, to: capture.form}
+      - {region: not-now, kind: action, label: Not now}
+  capture.form:
+    title: Send feedback
+    area: capture
+    purpose: Send a report about the screen the tester was just on in under five seconds, pinned to the build, without leaving the app for long.
+    presentation: sheet
+    status: proposed
+    states: [ready, bug-severity, no-screenshot, note-over-limit, waiting-to-send, not-enrolled]
+    layout:
+      - region: toolbar
+        kind: bar
+        children:
+          - {region: cancel, kind: action, label: Cancel}
+          - {region: title, kind: header, label: Form title}
+          - {region: send, kind: primary-action, label: Send}
+      - {region: thumbnail, kind: media, label: Screenshot thumbnail with marks, to: capture.markup}
+      - {region: kind, kind: field, label: 'Kind picker: bug, idea, UX, question'}
+      - {region: severity, kind: field, label: 'Severity, for a bug only'}
+      - {region: note, kind: field, label: Note with system dictation}
+      - {region: logs, kind: field, label: 'Include logs, on by default'}
+      - {region: waiting, kind: banner, label: Reports waiting to send, to: capture.queued}
+  capture.markup:
+    title: Mark up
+    area: capture
+    purpose: Point at the problem and hide anything private before the screenshot leaves the device.
+    presentation: push
+    status: proposed
+    states: [empty, marked, blurred]
+    layout:
+      - region: toolbar
+        kind: bar
+        children:
+          - {region: undo, kind: action, label: Undo}
+          - {region: done, kind: primary-action, label: Done, to: capture.form}
+      - {region: canvas, kind: media, label: Screenshot with marks drawn over it}
+      - {region: tools, kind: bar, label: 'Pen, box, arrow and blur tools'}
+  capture.queued:
+    title: Waiting to send
+    area: capture
+    purpose: Show the reports that are still on the device and reassure the tester they will send on their own.
+    presentation: sheet
+    status: proposed
+    states: [offline, retrying, empty]
+    layout:
+      - {region: heading, kind: header, label: Reports waiting to send}
+      - region: reports
+        kind: list
+        item: {kind: card, label: 'Kind, note and when it was made'}
+        empty:
+          label: Nothing is waiting
+      - {region: status, kind: text, label: Why they wait and when they will send}
+      - {region: retry, kind: action, label: Try now}
+      - {region: done, kind: primary-action, label: Done, to: capture.form}

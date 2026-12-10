@@ -45,6 +45,7 @@
   --border-strong: var(--abyss-660);
   --border-width: var(--line-1);
   --canvas: var(--abyss-980);
+  --capture-thumbnail-height: var(--size-120);
   --control-height: var(--size-36);
   --control-target: var(--size-44);
   --duration-120: 120ms;
@@ -72,6 +73,8 @@
   --ink-navigation-muted: var(--abyss-460);
   --line-1: 1px;
   --line-2: 2px;
+  --markup-ink: var(--status-danger-ink);
+  --markup-stroke-width: var(--line-2);
   --motion-fast: var(--duration-120);
   --motion-normal: var(--duration-200);
   --ochre-460: oklch(46% 0.1 65);
@@ -104,6 +107,7 @@
   --shadow-drag-light: 0 12px 28px 0 oklch(30% 0.04 265 / 0.22);
   --shadow-raised-dark: 0 6px 20px 0 oklch(5% 0.02 265 / 0.6);
   --shadow-raised-light: 0 6px 18px 0 oklch(30% 0.04 265 / 0.14);
+  --size-120: 120px;
   --size-36: 36px;
   --size-44: 44px;
   --space-1: 4px;

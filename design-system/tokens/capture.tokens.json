@@ -1,0 +1,44 @@
+{
+  "size-120": {
+    "$type": "dimension",
+    "$value": {
+      "value": 120,
+      "unit": "px"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive"
+      }
+    }
+  },
+  "capture-thumbnail-height": {
+    "$type": "dimension",
+    "$value": "{size-120}",
+    "$description": "Height of the screenshot thumbnail on the capture form; tall enough to read the marks, short enough to keep the note and Send above the keyboard on a phone.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "markup-ink": {
+    "$type": "color",
+    "$value": "{status-danger-ink}",
+    "$description": "Default stroke for pen, box and arrow on platforms that draw their own markup layer. Red stands out on most screenshots and is not the accent, so it never reads as part of the app.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "markup-stroke-width": {
+    "$type": "dimension",
+    "$value": "{line-2}",
+    "$description": "Default stroke width for pen, box and arrow on platforms that draw their own markup layer.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  }
+}

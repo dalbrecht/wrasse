@@ -4,7 +4,41 @@
 
 ## Rulings
 
-No rulings yet.
+### [Capture consent](../../rulings/capture-consent.md)
+
+Status: proposed.
+
+The first trigger presents a sheet listing what a report carries (screenshot, note, build, screen, device and, when on, logs), where it goes and how long it is kept, with Continue and Not now. Continue stores the agreement on the device and opens the form; Not now closes and sends nothing, and the next trigger asks again. The wording comes from one copy deck shared by every platform.
+
+### [Capture kind and severity](../../rulings/capture-kind-and-severity.md)
+
+Status: proposed.
+
+A segmented Picker with the app's kinds (default Bug, Idea, UX, Question), Bug first and selected. Severity is a Picker (menu style) that appears only for Bug, optional and starts unset, since the core accepts a bug without one. Labels come from the app configuration, never hard-coded.
+
+### [Capture markup](../../rulings/capture-markup.md)
+
+Status: proposed.
+
+Tapping the thumbnail pushes a full-size canvas with PencilKit (PKCanvasView) over the screenshot and the system tool picker (PKToolPicker), so pen, colour and eraser look and behave as in Notes. Wrasse adds two tools beside the picker: box and blur. Blur is applied to the pixels before upload, never as a layer that can be lifted. Undo follows the system shortcut and gesture. Done returns to the form with the marked image as the thumbnail.
+
+### [Capture screenshot](../../rulings/capture-screenshot.md)
+
+Status: proposed.
+
+Capture the key window with UIGraphicsImageRenderer and drawHierarchy(afterScreenUpdates: false) the moment the trigger fires, before the form appears, so the form is never in the picture. A system screenshot the tester answered the prompt for is used as taken. No screen-recording permission is asked for.
+
+### [Capture send and queue](../../rulings/capture-send-and-queue.md)
+
+Status: proposed.
+
+Send hands the report to the core queue and dismisses the sheet at once, with no spinner and no confirmation dialog; upload happens in the background (a background URLSession task). A failed or offline upload stays queued and retries with the core's backoff. When reports are waiting, the form shows a banner with the count that opens the waiting list. A rejected report (401, 413) shows a local notification that names the next step.
+
+### [Capture trigger](../../rulings/capture-trigger.md)
+
+Status: proposed.
+
+Shake opens the form (motionEnded on the key window). After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
 
 ## Primer
 

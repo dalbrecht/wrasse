@@ -195,13 +195,13 @@ shells; 11 hardening and the open-source release.
 
 ### Phase 4: iOS and iPadOS shell (first platform)
 
-- [ ] **Task 4.1:** Design pass `docs/design/2026-12-xx-capture-form.md` (template
-  `design-pass.md`); Starboard screens `capture.form`, `capture.markup`, `capture.consent`,
+- [x] **Task 4.1:** Design pass `docs/design/passes/001-capture-form/pass.md` (template
+  `design-pass.md`, filed with `gantry new pass`); Starboard screens `capture.form`, `capture.markup`, `capture.consent`,
   `capture.queued` and flows `report-a-bug`, `report-offline`, `first-run-consent`, all
   `proposed`; Gantry rulings `capture-trigger`, `capture-screenshot`, `capture-markup`,
   `capture-kind-and-severity`, `capture-consent`, `capture-send-and-queue`, one cell per
-  platform; Airframe tokens with `overridable` theming tokens and the Apple emitter — test:
-  `make ci-ui`.
+  platform; Airframe tokens (form tokens only; host theming is at runtime per ADR 0006, not
+  `overridable` tokens) and the Apple emitter — test: `make ci-ui`.
 - [ ] **Task 4.2:** `WrasseKit` package: `Wrasse.configure`, shake trigger, screenshot prompt,
   Pencil double-tap, key-window capture, Keychain token store — test: unit tests for the glue;
   manual verification for sensors and capture.

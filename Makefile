@@ -92,7 +92,7 @@ ui-tools: ## Install the pinned UIJig CLIs (requires Go 1.27+)
 	bash scripts/uijig.sh install
 
 ci-apple: ## Swift package: binding drift, XCFramework, swift-format, warnings-as-errors, tests, iOS builds (macOS)
-	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && $(MAKE) xcframework && swift format lint --strict --recursive platforms/apple/Sources platforms/apple/Tests && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple && $(MAKE) ios-build)
+	$(call run_when_exists,platforms/apple/Package.swift,ci-apple,Phase 2 Task 2.2,$(MAKE) check-bindings && $(MAKE) xcframework && find platforms/apple/Sources platforms/apple/Tests -name '*.swift' -not -path '*/Generated/*' -print0 | xargs -0 swift format lint --strict && swift build --package-path platforms/apple -Xswiftc -warnings-as-errors && swift test --package-path platforms/apple && $(MAKE) ios-build)
 
 xcframework: ## Build platforms/apple/build/WrasseFFIC.xcframework (iOS, iOS simulator, macOS; needs Xcode)
 	./scripts/build-xcframework.sh

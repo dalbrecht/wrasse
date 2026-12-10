@@ -1,0 +1,22 @@
+---
+id: capture-markup
+noun: Capture markup
+status: proposed
+owner: split
+cells:
+  ios: 'Tapping the thumbnail pushes a full-size canvas with PencilKit (PKCanvasView) over the screenshot and the system tool picker (PKToolPicker), so pen, colour and eraser look and behave as in Notes. Wrasse adds two tools beside the picker: box and blur. Blur is applied to the pixels before upload, never as a layer that can be lifted. Undo follows the system shortcut and gesture. Done returns to the form with the marked image as the thumbnail.'
+  android: A Compose canvas over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+  mac: A draw layer over the screenshot, PencilKit where available, with box and blur added; blur is baked into the pixels.
+  windows: An InkCanvas over the screenshot with box, arrow and blur added, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+  web: A canvas layer over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+refs:
+  - '@screen:capture.markup#canvas'
+  - '@screen:capture.markup#tools'
+  - '@screen:capture.markup#done'
+---
+The platform's own drawing tools win where they exist (PencilKit, Windows Ink); Wrasse draws only what the platform lacks. Blur is how a tester hides private data, so it must never be reversible in the uploaded file.
+
+Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
+
+- `should bake blur into the uploaded pixels`
+- `should return the marked image as the thumbnail`

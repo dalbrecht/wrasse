@@ -4,7 +4,41 @@
 
 ## Rulings
 
-No rulings yet.
+### [Capture consent](../../rulings/capture-consent.md)
+
+Status: proposed.
+
+The same content as a native dialog element before the first form.
+
+### [Capture kind and severity](../../rulings/capture-kind-and-severity.md)
+
+Status: proposed.
+
+A radio group styled as segments for the kinds and a select for severity, shown only for Bug.
+
+### [Capture markup](../../rulings/capture-markup.md)
+
+Status: proposed.
+
+A canvas layer over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
+
+### [Capture screenshot](../../rulings/capture-screenshot.md)
+
+Status: proposed.
+
+Capture the page with DOM-to-image, or canvas.toBlob() for a canvas or WebGL surface (preserveDrawingBuffer), when the trigger fires.
+
+### [Capture send and queue](../../rulings/capture-send-and-queue.md)
+
+Status: proposed.
+
+Send queues in IndexedDB and closes at once; uploads when online (see issue #22). The same banner and waiting list.
+
+### [Capture trigger](../../rulings/capture-trigger.md)
+
+Status: proposed.
+
+Ctrl+Shift+F (Command-Shift-F on a Mac), and on preview deploys a floating Report button, open the form. Off unless a tester token is present.
 
 ## Primer
 
