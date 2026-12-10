@@ -324,11 +324,11 @@
             var ink: CGImage?
             if !canvasView.drawing.strokes.isEmpty {
                 let traits = UITraitCollection(userInterfaceStyle: .light)
+                let bounds = container.bounds
+                let scale = pixelsPerPoint
                 traits.performAsCurrent {
-                    ink = canvasView.drawing.image(
-                        from: container.bounds,
-                        scale: pixelsPerPoint
-                    ).cgImage
+                    let image = canvasView.drawing.image(from: bounds, scale: scale)
+                    ink = image.cgImage
                 }
             }
             return try ScreenshotMarkup.flatten(
