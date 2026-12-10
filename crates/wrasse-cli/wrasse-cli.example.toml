@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copy to wrasse-cli.toml in the directory you triage from. Secrets never go in this file:
+# each `token_env` names the environment variable that holds one.
+
+[admin]
+# The Wrasse server: https://, or http:// only for localhost (a local `wrangler dev`).
+endpoint  = "https://wrasse.example.com"
+token_env = "WRASSE_ADMIN_TOKEN"
+
+# Issue sinks (Phase 6 files through them). `type` is montipora, github or webhook; `apps`
+# limits a sink to some apps (every app when left out); other keys are the sink's settings.
+[[sinks]]
+name      = "monti"
+type      = "montipora"
+token_env = "MONTI_TOKEN"
+apps      = ["awayteam"]
+endpoint  = "https://monti.internal:5375"
