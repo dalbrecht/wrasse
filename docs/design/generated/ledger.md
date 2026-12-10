@@ -23,6 +23,8 @@ One row per pattern. Read its row before changing the UI it names.
 - Windows: The same content as a ContentDialog before the first form.
 - Web: The same content as a native dialog element before the first form.
 
+Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
+
 ### Capture kind and severity
 
 - iOS and iPadOS: A segmented Picker with the app's kinds (default Bug, Idea, UX, Question), Bug first and selected. Severity is a Picker (menu style) that appears only for Bug, optional and starts unset, since the core accepts a bug without one. Labels come from the app configuration, never hard-coded.
@@ -30,6 +32,8 @@ One row per pattern. Read its row before changing the UI it names.
 - Mac: A segmented control for the kinds and a pop-up button for severity, shown only for Bug.
 - Windows: A SelectorBar for the kinds and a ComboBox for severity, shown only for Bug.
 - Web: A radio group styled as segments for the kinds and a select for severity, shown only for Bug.
+
+Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
 
 ### Capture markup
 
@@ -39,6 +43,8 @@ One row per pattern. Read its row before changing the UI it names.
 - Windows: An InkCanvas over the screenshot with box, arrow and blur added, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
 - Web: A canvas layer over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
 
+Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
+
 ### Capture screenshot
 
 - iOS and iPadOS: Capture the key window with UIGraphicsImageRenderer and drawHierarchy(afterScreenUpdates: false) the moment the trigger fires, before the form appears, so the form is never in the picture. A system screenshot the tester answered the prompt for is used as taken. No screen-recording permission is asked for.
@@ -46,6 +52,8 @@ One row per pattern. Read its row before changing the UI it names.
 - Mac: Capture the content view with bitmapImageRepForCachingDisplay when the trigger fires; no screen-recording permission.
 - Windows: Capture the root with RenderTargetBitmap (WinUI 3) when the trigger fires.
 - Web: Capture the page with DOM-to-image, or canvas.toBlob() for a canvas or WebGL surface (preserveDrawingBuffer), when the trigger fires.
+
+Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
 
 ### Capture send and queue
 
@@ -55,10 +63,14 @@ One row per pattern. Read its row before changing the UI it names.
 - Windows: Send queues and closes at once; uploads in the background. The same banner and waiting list.
 - Web: Send queues in IndexedDB and closes at once; uploads when online (see issue #22). The same banner and waiting list.
 
+Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
+
 ### Capture trigger
 
-- iOS and iPadOS: Shake opens the form (motionEnded on the key window). After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
+- iOS and iPadOS: Shake opens the form: Core Motion samples run through a shake detector (three jolts over 2 g that change direction within 0.8 s), because UIKit's motionEnded only reaches the app's own responders and Wrasse never swizzles them. After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
 - Android: Shake (SensorManager accelerometer) opens the form; test builds also post a persistent Report notification. The host app can call Wrasse.present(). Off unless a tester token is present.
 - Mac: Command-Shift-F and Help > Send Feedback open the form in its own window. Off unless a tester token is present.
 - Windows: Ctrl+Shift+F and Help > Send Feedback open the form. Off unless a tester token is present.
 - Web: Ctrl+Shift+F (Command-Shift-F on a Mac), and on preview deploys a floating Report button, open the form. Off unless a tester token is present.
+
+Latest amendment 2026-12-10: iOS shake uses Core Motion and a shake detector, since motionEnded only reaches the app's own responders; iOS assertions added with WrasseKit (Task 4.2/4.3).

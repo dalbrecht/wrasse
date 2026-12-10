@@ -4,6 +4,7 @@ content: docs/design
 platforms:
   ios:
     label: iOS and iPadOS
+    tests: ["platforms/apple/Tests/**/*.swift"]
   android:
     label: Android
   mac:

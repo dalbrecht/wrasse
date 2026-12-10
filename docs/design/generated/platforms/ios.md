@@ -38,7 +38,7 @@ Send hands the report to the core queue and dismisses the sheet at once, with no
 
 Status: proposed.
 
-Shake opens the form (motionEnded on the key window). After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
+Shake opens the form: Core Motion samples run through a shake detector (three jolts over 2 g that change direction within 0.8 s), because UIKit's motionEnded only reaches the app's own responders and Wrasse never swizzles them. After a system screenshot (userDidTakeScreenshotNotification), a small prompt offers to report it; it never opens the form unasked. On iPad, Apple Pencil double-tap (UIPencilInteraction) opens it when the host app has not claimed the gesture. The host app can call Wrasse.present() from its own menu. Every trigger is off unless a tester token is present.
 
 ## Primer
 

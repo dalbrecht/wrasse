@@ -10,10 +10,22 @@ cells:
   windows: Capture the root with RenderTargetBitmap (WinUI 3) when the trigger fires.
   web: Capture the page with DOM-to-image, or canvas.toBlob() for a canvas or WebGL surface (preserveDrawingBuffer), when the trigger fires.
 refs: ['@screen:capture.form#thumbnail']
+amendments:
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged."
+    change: none
+    replaces: none
+    assertions:
+      - kind: unit-test
+        ref: WrasseTests.shouldOpenTheFormWithTheScreenshotTakenFirst
+        platform: ios
+      - kind: unit-test
+        ref: WrasseTests.shouldReportTheScreenAsItWasWhenTheScreenshotWasTaken
+        platform: ios
+      - kind: unit-test
+        ref: ReportFormModelTests.shouldSendAReportWithoutAScreenshotWhenCaptureFails
+        platform: ios
 ---
 If capture fails, the form still opens with no thumbnail and says so; a report without a screenshot is still worth sending.
-
-Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
-
-- `should capture the key window before presenting the form`
-- `should send a report without a screenshot when capture fails`

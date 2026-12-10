@@ -136,9 +136,11 @@ the system font on Apple platforms; `font-body`'s web stack is not read there.
 
 ## Open questions
 
-- [ ] Airframe's Swift output reads colours from the main bundle (`Color("Tokens/X")`), but
+- [x] Airframe's Swift output reads colours from the main bundle (`Color("Tokens/X")`), but
   WrasseKit is a Swift package whose catalogue is in `Bundle.module`. Either Airframe gains a
-  bundle option or WrasseKit wraps the generated colours. Owner: Task 4.3.
+  bundle option or WrasseKit wraps the generated colours. Owner: Task 4.3. **Resolved:**
+  `WrassePalette` reads the roles the form uses from `Bundle.module`, a test checks each name
+  against the catalogue, and `WrasseTokens` still supplies every non-colour token.
 - [ ] Pencil double-tap is the user's system-wide preference (switch tool, eraser, palette).
   Taking it for Wrasse only when the host app has not claimed it may still surprise testers;
   confirm on device. Owner: Task 4.4 audit.

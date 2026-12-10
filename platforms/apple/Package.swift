@@ -42,9 +42,8 @@ let package = Package(
             name: "WrasseKit",
             dependencies: ["WrasseFFI"],
             path: "Sources/WrasseKit",
-            // The Airframe outputs join the build with the default form (Task 4.3), which also
-            // settles how a package reads its own colour catalogue.
-            exclude: ["Generated", "Resources"]
+            // The Airframe colour catalogue; `WrassePalette` reads it from `Bundle.module`.
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "WrasseKitTests",

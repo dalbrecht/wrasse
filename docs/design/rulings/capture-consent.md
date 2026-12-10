@@ -13,10 +13,19 @@ refs:
   - '@screen:capture.consent#contents'
   - '@screen:capture.consent#continue'
   - '@screen:capture.consent#not-now'
+amendments:
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged."
+    change: none
+    replaces: none
+    assertions:
+      - kind: unit-test
+        ref: CaptureFlowTests.shouldAskForConsentBeforeTheFirstReportOnly
+        platform: ios
+      - kind: unit-test
+        ref: CaptureFlowTests.shouldSendNothingWhenTheTesterPicksNotNow
+        platform: ios
 ---
 Consent is per device and per app. The logs toggle on every report is the ongoing choice; consent covers the rest.
-
-Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
-
-- `should ask for consent before the first report only`
-- `should send nothing when the tester picks Not now`
