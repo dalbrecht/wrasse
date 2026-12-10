@@ -134,6 +134,15 @@ jobs:
       - id: lane
         run: make ci-apple
         continue-on-error: true
+        env:
+          EXAMPLE_SCREENSHOT_DIR: ${{ runner.temp }}/example-screenshots
+      - name: Upload the example app's screenshots
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: example-screenshots
+          path: ${{ runner.temp }}/example-screenshots
+          if-no-files-found: ignore
       - name: Record new snapshot baselines (regen label commits them, otherwise a patch)
         id: snapshots
         if: steps.lane.outcome == 'failure' && hashFiles('platforms/apple/Tests/WrasseKitTests/__Snapshots__/*.failed.png') != ''

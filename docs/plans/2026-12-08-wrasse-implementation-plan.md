@@ -214,6 +214,9 @@ shells; 11 hardening and the open-source release.
   `swift test` run on macOS draws the Mac form and can't compile the colour catalogue).
 - [ ] **Task 4.4:** `examples/ios` app wired to a dev Worker; flip the iOS cells of the step 4.1
   records to shipped; `arch-11` §3 and `arch-07` §9 audits recorded in the verification doc.
+  Split in two PRs: (1) the example app (ADR 0012), its README for a local `wrangler dev`, and
+  a CI build that launches it on the simulator and keeps screenshots; (2) the audits walked on
+  a running build, then the iOS cells flipped to shipped.
 - [ ] **Task 4.5:** Exit check: 10 real reports from a TestFlight build land with screenshots
   and the right commit.
 
