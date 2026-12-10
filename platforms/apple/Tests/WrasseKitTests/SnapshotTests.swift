@@ -42,6 +42,13 @@
             for style in [UIUserInterfaceStyle.light, .dark] {
                 let suffix = style == .dark ? "dark" : "light"
                 let png = try await render(view, style: style)
+                guard try !isOneColour(png) else {
+                    Issue.record(
+                        "\(name)-\(suffix) rendered as one flat colour; nothing was drawn.",
+                        sourceLocation: sourceLocation
+                    )
+                    continue
+                }
                 try compare(png, named: "\(name)-\(suffix)", sourceLocation: sourceLocation)
             }
         }
@@ -57,8 +64,10 @@
             let format = UIGraphicsImageRendererFormat()
             format.scale = scale
             format.opaque = true
-            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            // `drawHierarchy` needs a window on screen in a scene, which a test without a host
+            // app has none of, and draws nothing; rendering the layer tree works without one.
+            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image {
+                window.layer.render(in: $0.cgContext)
             }
             window.isHidden = true
             return try #require(image.pngData())
@@ -95,6 +104,15 @@
                     "\(name) differs from its baseline in \(changed * 100)% of pixels.",
                     sourceLocation: sourceLocation
                 )
+            }
+        }
+
+        /// Whether every pixel is the same, as when rendering drew nothing.
+        static func isOneColour(_ png: Data) throws -> Bool {
+            let pixels = try Pixels(png: png)
+            let first = pixels.pixel(0, 0)
+            return stride(from: 0, to: pixels.bytes.count, by: 4).allSatisfy {
+                Array(pixels.bytes[$0..<$0 + 4]) == first
             }
         }
 
