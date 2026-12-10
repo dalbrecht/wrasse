@@ -74,7 +74,11 @@ fn should_render_the_golden_digest() {
     let reports = vec![
         pulled(
             report("01JF3K8Z9Q4V7M2N5P6R8T0W1X", "awayteam", &json!({})),
-            &["report.json", "att_1.png", "att_2.txt"],
+            &[
+                "report.json",
+                "attachments/att_1.png",
+                "attachments/att_2.txt",
+            ],
         ),
         pulled(
             report(
@@ -108,7 +112,7 @@ fn should_render_the_golden_digest() {
                     "contents": { "os": "android", "os_version": "16", "device": "Pixel 9", "note": "Dark mode for the map" },
                 }),
             ),
-            &["report.json", "att_1.png"],
+            &["report.json", "attachments/att_1.png"],
         ),
     ];
     let digest = render_digest(&options, &reports);

@@ -6,11 +6,14 @@
 
 mod support;
 
+use std::cell::Cell;
 use std::path::Path;
 
 use jiff::Timestamp;
 use support::{ADMIN_TOKEN, BASE, InProcessServer};
-use wrasse_cli::admin::{AdminClient, ReportPatch};
+use wrasse_cli::admin::{
+    AdminClient, HttpClient, HttpRequest, HttpResponse, Method, ReportPatch, TransportError,
+};
 use wrasse_cli::cli::{Context, run};
 use wrasse_cli::pull::{PullOptions, pull};
 
@@ -76,14 +79,19 @@ fn should_copy_open_reports_and_their_files_into_the_inbox() {
     let report_directory = inbox.join(FIRST);
     assert_eq!(
         names(&report_directory),
-        ["att_1.png", "att_2.txt", "report.json"].map(str::to_owned)
+        ["attachments", "report.json"].map(str::to_owned)
+    );
+    let attachments = report_directory.join("attachments");
+    assert_eq!(
+        names(&attachments),
+        ["att_1.png", "att_2.txt"].map(str::to_owned)
     );
     assert_eq!(
-        std::fs::read(report_directory.join("att_1.png")).unwrap(),
+        std::fs::read(attachments.join("att_1.png")).unwrap(),
         [1, 2, 3]
     );
     assert_eq!(
-        std::fs::read(report_directory.join("att_2.txt")).unwrap(),
+        std::fs::read(attachments.join("att_2.txt")).unwrap(),
         b"logs"
     );
     let kept: serde_json::Value =
@@ -117,7 +125,7 @@ fn should_keep_files_already_pulled_and_remove_reports_that_closed() {
     pull(&admin, &options(&inbox, now)).unwrap();
 
     // A file cut short by an earlier interrupted pull is fetched again.
-    std::fs::write(inbox.join(FIRST).join("att_2.txt"), b"lo").unwrap();
+    std::fs::write(inbox.join(FIRST).join("attachments/att_2.txt"), b"lo").unwrap();
     // A directory pull did not write is left alone.
     std::fs::create_dir(inbox.join("notes")).unwrap();
     admin
@@ -138,7 +146,7 @@ fn should_keep_files_already_pulled_and_remove_reports_that_closed() {
     assert!(!inbox.join(SECOND).exists());
     assert!(inbox.join("notes").is_dir());
     assert_eq!(
-        std::fs::read(inbox.join(FIRST).join("att_2.txt")).unwrap(),
+        std::fs::read(inbox.join(FIRST).join("attachments/att_2.txt")).unwrap(),
         b"logs"
     );
 }
@@ -244,6 +252,63 @@ fn should_warn_about_reports_that_expire_within_seven_days() {
             .stdout
             .contains("(0 files downloaded, 4 already there)")
     );
+}
+
+/// Dismisses `SECOND` just before the client asks for its detail, as another triager might
+/// between the list and the detail request.
+struct DismissBeforeDetail<'a> {
+    host: &'a InProcessServer,
+    has_dismissed: Cell<bool>,
+}
+
+impl HttpClient for &DismissBeforeDetail<'_> {
+    fn send(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
+        let is_detail =
+            request.method == Method::Get && request.url == format!("{BASE}/v1/reports/{SECOND}");
+        if is_detail && !self.has_dismissed.replace(true) {
+            let admin = AdminClient::new(self.host, BASE, ADMIN_TOKEN);
+            admin
+                .patch_report(
+                    SECOND,
+                    &ReportPatch {
+                        status: Some("dismissed".to_owned()),
+                        ..ReportPatch::default()
+                    },
+                )
+                .unwrap();
+        }
+        self.host.send(request)
+    }
+}
+
+#[test]
+fn should_leave_out_a_report_closed_while_pulling_and_remove_its_copy() {
+    let host = seeded();
+    let directory = tempfile::tempdir().unwrap();
+    let inbox = directory.path().join("inbox");
+    let now = "2026-12-11T10:00:00Z";
+    pull(
+        &AdminClient::new(&host, BASE, ADMIN_TOKEN),
+        &options(&inbox, now),
+    )
+    .unwrap();
+    assert!(inbox.join(SECOND).is_dir());
+
+    let racing = DismissBeforeDetail {
+        host: &host,
+        has_dismissed: Cell::new(false),
+    };
+    let summary = pull(
+        &AdminClient::new(&racing, BASE, ADMIN_TOKEN),
+        &options(&inbox, now),
+    )
+    .unwrap();
+    assert!(racing.has_dismissed.get());
+    assert_eq!(summary.reports, 1);
+    assert_eq!(summary.removed, [SECOND]);
+    assert!(!inbox.join(SECOND).exists());
+    let digest = std::fs::read_to_string(summary.digest).unwrap();
+    assert!(!digest.contains(SECOND), "{digest}");
 }
 
 #[test]

@@ -55,8 +55,8 @@ wrasse pull --inbox /tmp/inbox
 ```
 
 `pull` copies every open report (`new` and `triaged`) into `.wrasse/inbox/{id}/`:
-`report.json` (the report as the server sent it, payload included) and each uploaded
-attachment as `{attachment id}.{png,jpg,txt,json,...}`. Then it writes
+`report.json` (the report as the server sent it, payload included), and each uploaded
+attachment as `attachments/{attachment id}.{png,jpg,txt,json,...}`. Then it writes
 `.wrasse/inbox/DIGEST.md`, which lists the reports by app, oldest first, with links to
 their files.
 

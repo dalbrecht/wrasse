@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `wrasse pull` (spec: Triage): copies every open report (`new` and `triaged`) into
-//! `.wrasse/inbox/{id}/` with its attachments, and writes `DIGEST.md`, the page a triager or
-//! an agent reads first.
+//! `.wrasse/inbox/{id}/`, its attachments into `attachments/` there, and writes `DIGEST.md`,
+//! the page a triager or an agent reads first.
 //!
 //! - **Idempotent.** An attachment already on disk at its expected size is not fetched again.
 //! - **Mirrors retention.** A report directory whose report is no longer open (filed, noted,
@@ -31,6 +31,8 @@ pub const DEFAULT_INBOX: &str = ".wrasse/inbox";
 pub const DIGEST_FILE: &str = "DIGEST.md";
 /// The parsed-and-kept report, in each report's directory.
 pub const REPORT_FILE: &str = "report.json";
+/// The directory, in each report's directory, that holds its attachments.
+pub const ATTACHMENTS_DIRECTORY: &str = "attachments";
 /// How many days before its expiry a report is flagged (spec: Retention).
 pub const EXPIRY_WARNING_DAYS: i64 = 7;
 /// The statuses `pull` copies: the open ones a triager acts on.
@@ -161,16 +163,33 @@ pub fn pull<H: HttpClient>(
     let mut kept = 0;
     for listed_report in &listed {
         let (report, document) = admin.report_document(&listed_report.id)?;
-        let directory = options.inbox.join(&report.id);
+        // Another triager may have filed, noted or dismissed it since the list was read: the
+        // server then serves its tombstone. Leave it out, and its local copy is removed below.
+        if !OPEN_STATUSES.contains(&report.status.as_str()) {
+            continue;
+        }
+        // Named by the listed id, which was checked, never by the id inside the answer.
+        let directory = options.inbox.join(&listed_report.id);
         create_dir(&directory)?;
         write_file(&directory.join(REPORT_FILE), &pretty(&document))?;
         let mut files = vec![REPORT_FILE.to_owned()];
         for attachment in &report.attachments {
             check_name(&attachment.id, "attachment")?;
+        }
+        if report.attachments.iter().any(|a| a.uploaded_at.is_some()) {
+            create_dir(&directory.join(ATTACHMENTS_DIRECTORY))?;
+        }
+        for attachment in &report.attachments {
             if attachment.uploaded_at.is_none() {
                 continue;
             }
-            let name = format!("{}.{}", attachment.id, extension(&attachment.mime));
+            // Attachments live in their own directory, so no attachment id can collide with
+            // report.json.
+            let name = format!(
+                "{ATTACHMENTS_DIRECTORY}/{}.{}",
+                attachment.id,
+                extension(&attachment.mime)
+            );
             let path = directory.join(&name);
             let is_on_disk = std::fs::metadata(&path)
                 .is_ok_and(|metadata| metadata.is_file() && metadata.len() == attachment.bytes);
