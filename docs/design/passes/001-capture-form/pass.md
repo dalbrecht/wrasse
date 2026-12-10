@@ -89,7 +89,7 @@ cells of the rulings below.
 | Form title | Send Feedback |
 | Cancel / Send | Cancel / Send |
 | Kinds (default config) | Bug, Idea, UX, Question |
-| Severity label and values | Severity: Blocker, Annoying, Cosmetic |
+| Severity label and values | Severity: Not set, Blocker, Annoying, Cosmetic |
 | Note placeholder | What happened? |
 | Logs toggle | Include logs |
 | Waiting banner | 1 report waiting to send. / {n} reports waiting to send. |
@@ -102,6 +102,7 @@ cells of the rulings below.
 | Queued status (offline) | They send by themselves when you're back online. |
 | Queued empty | Nothing is waiting. |
 | Queued actions | Try Now / Done |
+| Screenshot prompt (iOS) | Report this screenshot? / Send it to the team with a note about what you saw. / Not now / Report |
 | Errors | See the state inventory |
 
 Severity values and kinds come from the core and the app configuration; the strings above are
