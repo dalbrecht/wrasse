@@ -76,7 +76,7 @@
             alert.addAction(UIAlertAction(title: WrasseStrings.consentNotNow, style: .cancel))
             let report = UIAlertAction(title: WrasseStrings.promptReport, style: .default) { _ in
                 MainActor.assumeIsolated {
-                    accept()
+                    afterDismissal(of: presenter, accept)
                 }
             }
             alert.addAction(report)
@@ -84,9 +84,29 @@
             presenter.present(alert, animated: true)
         }
 
+        /// Runs `action` once the alert that `presenter` shows has gone. UIKit calls an alert
+        /// action's handler while the alert is still being dismissed, and a sheet presented
+        /// then would have no stable controller to present from.
+        private static func afterDismissal(
+            of presenter: UIViewController,
+            _ action: @escaping @MainActor () -> Void
+        ) {
+            guard let coordinator = presenter.transitionCoordinator else {
+                action()
+                return
+            }
+            coordinator.animate(alongsideTransition: nil) { _ in
+                MainActor.assumeIsolated {
+                    action()
+                }
+            }
+        }
+
+        /// The controller at the top of the presentation stack, passing over one that is
+        /// on its way out.
         private static func frontmostViewController() -> UIViewController? {
             var frontmost = PlatformScreen.keyWindow()?.rootViewController
-            while let presented = frontmost?.presentedViewController {
+            while let presented = frontmost?.presentedViewController, !presented.isBeingDismissed {
                 frontmost = presented
             }
             return frontmost

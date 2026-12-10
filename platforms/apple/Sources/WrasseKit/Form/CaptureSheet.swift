@@ -172,7 +172,7 @@ struct ReportFormView: View {
         do {
             waitingCount = try Wrasse.waitingReportCount()
         } catch {
-            Wrasse.log("Wrasse couldn't count queued reports: \(type(of: error))", level: .warn)
+            Wrasse.log("Wrasse couldn't count queued reports: \(error)", level: .warn)
         }
     }
 
@@ -180,7 +180,7 @@ struct ReportFormView: View {
         do {
             _ = try await Wrasse.flushQueue()
         } catch {
-            Wrasse.log("Wrasse couldn't upload queued reports: \(type(of: error))", level: .warn)
+            Wrasse.log("Wrasse couldn't upload queued reports: \(error)", level: .warn)
         }
         refreshWaitingCount()
     }
