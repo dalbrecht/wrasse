@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Example deployment of the Wrasse server on Cloudflare (Task 3.5). Copy it into your deployment
 # repository as wrangler.toml and replace every placeholder: the names starting `wrasse-example`,
-# the `example-app` app, the all-zero database id and the commented host. The deploy guide, docs/guides/deploy-cloudflare.md, walks through each
-# step. Secrets never go in this file: set WRASSE_ADMIN_TOKEN with `wrangler secret put`.
+# the `example-app` app, the all-zero database id and the commented host. The deploy guide,
+# docs/guides/deploy-cloudflare.md, walks through each step. Secrets never go in this file: set
+# WRASSE_ADMIN_TOKEN with `wrangler secret put`.
 name = "wrasse"
 main = "build/worker/shim.mjs"
 compatibility_date = "2026-12-01"
 
+# Devices and triage tools reach the server at this host; the bucket is never public. It stays
+# above the first [table] so that uncommenting it sets the top-level `routes`.
+# routes = [{ pattern = "<wrasse.example.com>", custom_domain = true }]
+
 # Builds the Worker from this crate; needs `cargo install --locked worker-build@0.9.0`.
 [build]
 command = "worker-build --release"
-
-# Devices and triage tools reach the server at this host; the bucket is never public.
-# routes = [{ pattern = "<wrasse.example.com>", custom_domain = true }]
 
 [[d1_databases]]
 binding = "DB"

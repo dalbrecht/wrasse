@@ -2,7 +2,7 @@
 // Holds wrangler.example.toml to working (Task 3.5): `wrangler deploy --dry-run` runs its build
 // command and checks its bindings, without a Cloudflare account. The deploy guide promises this.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -26,4 +26,14 @@ test("builds and checks the example deployment without deploying", () => {
   } finally {
     rmSync(outdir, { recursive: true, force: true });
   }
+});
+
+test("keeps the commented custom-domain route at the top level of the example", () => {
+  // A key after a [table] header belongs to that table, so `routes` uncommented below [build]
+  // would configure nothing. Step 6 of the deploy guide uncomments it.
+  const lines = readFileSync(join(crate, "wrangler.example.toml"), "utf8").split("\n");
+  const route = lines.findIndex((line) => /^# routes = /.test(line));
+  const firstTable = lines.findIndex((line) => /^\[/.test(line));
+  assert.ok(route >= 0, "the example has a commented routes line");
+  assert.ok(route < firstTable, `routes is on line ${route + 1}, after the first table on line ${firstTable + 1}`);
 });
