@@ -162,6 +162,17 @@ struct ScreenshotMarkupTests {
         #expect(marked.pixel(2, 30) == [0, 0, 255, 255])
     }
 
+    @Test func shouldDrawInkOverBoxesAsTheMarkupScreenShowsThem() throws {
+        let inkPixels = Pixels(width: 64, height: 64) { _, _ in (0, 0, 255) }
+        let inkImage = try ScreenshotMarkup.decode(try inkPixels.png())
+        let marked = try flatten(
+            Self.white(),
+            [.box(CGRect(x: 8, y: 4, width: 40, height: 20))],
+            ink: inkImage
+        )
+        #expect(marked.pixel(20, 4) == [0, 0, 255, 255])
+    }
+
     @Test func shouldRefuseAScreenshotItCanNotRead() {
         #expect(throws: MarkupError.unreadableScreenshot) {
             try ScreenshotMarkup.flatten(

@@ -10,7 +10,7 @@
 ## Summary
 
 - **`ScreenshotMarkup`** flattens a tester's markup into the screenshot's pixels and encodes
-  one PNG: blur first, then the pen ink, then boxes. Blur replaces each block of the region
+  one PNG: blur first, then boxes, then the pen ink (the order the canvas shows). Blur replaces each block of the region
   (a third of its shorter side, at least 16 pixels) with the block's average colour, so no
   pattern is left to recover and nothing can be lifted off the uploaded file. It is plain
   Core Graphics with no UI, so it runs in `swift test` on macOS.

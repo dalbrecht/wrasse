@@ -30,8 +30,9 @@ public enum ScreenshotMarkup {
 
     /// The marked-up screenshot as PNG.
     ///
-    /// Blur is applied first, then the ink, then boxes, so a box drawn round a blurred region
-    /// stays sharp and nothing drawn later can bring blurred pixels back.
+    /// Blur is applied first, then boxes, then the ink: the order the markup screen shows them
+    /// in, where PencilKit's canvas lies over the boxes. Nothing drawn after the blur can bring
+    /// blurred pixels back.
     ///
     /// - Parameters:
     ///   - png: the screenshot.
@@ -92,9 +93,6 @@ public enum ScreenshotMarkup {
         for case .blur(let region) in shapes {
             averageBlocks(in: region, of: buffer, width: width, height: height)
         }
-        if let ink {
-            context.draw(ink, in: bounds)
-        }
         context.setStrokeColor(boxColor)
         context.setLineWidth(boxLineWidth)
         for case .box(let region) in shapes {
@@ -106,6 +104,9 @@ public enum ScreenshotMarkup {
                 height: region.height
             )
             context.stroke(flipped.insetBy(dx: boxLineWidth / 2, dy: boxLineWidth / 2))
+        }
+        if let ink {
+            context.draw(ink, in: bounds)
         }
         guard let result = context.makeImage() else {
             throw .couldNotRender
