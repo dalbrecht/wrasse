@@ -29,5 +29,4 @@ xcodebuild test \
   -scheme Wrasse-Package \
   -destination "platform=iOS Simulator,name=$device" \
   -derivedDataPath "$derived" \
-  -only-testing:WrasseKitTests \
-  -quiet
+  -only-testing:WrasseKitTests
