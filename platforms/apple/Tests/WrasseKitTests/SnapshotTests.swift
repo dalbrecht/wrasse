@@ -72,7 +72,10 @@
             let baseline = directory.appendingPathComponent("\(name).png")
             let failed = directory.appendingPathComponent("\(name).failed.png")
             try? FileManager.default.removeItem(at: failed)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true
+            )
             if isRecording {
                 try png.write(to: baseline)
                 return
