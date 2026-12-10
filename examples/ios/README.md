@@ -37,8 +37,11 @@ but with local storage instead of Cloudflare's:
 
 Open `AwayTeam.xcodeproj` and run the **AwayTeam** scheme on a simulator. In **Settings**:
 
-- **Server** defaults to `http://localhost:8787`, which the simulator reaches on your Mac. On a
-  device, enter your Mac's address on the same network, or a deployed server.
+- **Server** defaults to `http://localhost:8787`, which the simulator reaches on your Mac. A
+  device can't use your Mac's address over plain HTTP: Wrasse accepts `http://` only for
+  `localhost`, `127.0.0.1` and `[::1]`. On a device, enter an `https://` server with a trusted
+  certificate, such as a Worker deployed with
+  [the deploy guide](../../docs/guides/deploy-cloudflare.md) or an HTTPS tunnel to `wrangler dev`.
 - **Tester token**: paste the token from step 6 and tap **Enrol**. Without a token, Wrasse
   stays off, which is how production builds ship.
 
