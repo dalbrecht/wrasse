@@ -75,11 +75,14 @@ To rotate it, generate and save a new one, put it, and update the clients.
 
 ## 6. Deploy
 
+To serve the API on your own host, first uncomment `routes` in `wrangler.toml` and set your
+domain; the deploy creates the custom domain. Then deploy:
+
 ```bash
 npx wrangler deploy
 ```
 
-To serve the API on your own host, uncomment `routes` and set your domain. Then check it:
+Check that the Worker answers on that host:
 
 ```bash
 curl https://<wrasse.example.com>/health
