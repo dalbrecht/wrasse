@@ -51,6 +51,14 @@ public final class CaptureFlow {
     /// What the sheet shows now.
     public private(set) var step: Step
 
+    /// Whether the flow is over, so the sheet should go.
+    public var isClosed: Bool {
+        if case .closed = step {
+            return true
+        }
+        return false
+    }
+
     private let report: PendingReport
     private let appID: String
     private let kinds: [String]
