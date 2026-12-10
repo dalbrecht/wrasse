@@ -7,7 +7,9 @@ import SwiftUI
 /// app's main bundle; a Swift package's catalogue is in `Bundle.module`. The form reads colours
 /// here and every other token (spacing, radius, sizes) from `WrasseTokens`.
 public enum WrassePalette {
-    /// The catalogue names this palette reads, checked against the catalogue by a test.
+    /// The catalogue names this palette reads, checked against the catalogue's source by a test.
+    /// The colours resolve in an app built by Xcode, which compiles the package's catalogue;
+    /// `swift build` only copies it.
     static let names = [
         "Surface",
         "Ink",
@@ -42,10 +44,7 @@ public enum WrassePalette {
     /// An error's outline.
     public static let dangerBorder = color("StatusDangerBorder")
 
-    /// WrasseKit's resource bundle, which holds the catalogue.
-    static let bundle = Bundle.module
-
     private static func color(_ name: String) -> Color {
-        Color("Tokens/\(name)", bundle: bundle)
+        Color("Tokens/\(name)", bundle: .module)
     }
 }

@@ -5,10 +5,6 @@ import WrasseFFI
 
 @testable import WrasseKit
 
-#if canImport(AppKit)
-    import AppKit
-#endif
-
 /// Consent in memory, for tests.
 final class MemoryConsentStore: ConsentStore {
     var appIDs: Set<String> = []
@@ -206,12 +202,20 @@ extension WrasseTests {
 }
 
 struct WrassePaletteTests {
-    #if canImport(AppKit)
-        @Test func shouldFindEveryColourInWrasseKitsCatalogue() {
-            for name in WrassePalette.names {
-                let found = NSColor(named: "Tokens/\(name)", bundle: WrassePalette.bundle)
-                #expect(found != nil, "Tokens/\(name) is missing from the catalogue")
-            }
+    /// `swift build` copies an asset catalogue without compiling it (only Xcode's build runs
+    /// actool), so the test reads the catalogue's source rather than asking `NSColor` for it.
+    @Test func shouldNameAColoursetForEveryPaletteColour() {
+        let catalogue = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/WrasseKit/Resources")
+            .appendingPathComponent("WrasseTokens.xcassets/Tokens")
+            .standardized
+        for name in WrassePalette.names {
+            let colorset = catalogue.appendingPathComponent("\(name).colorset/Contents.json")
+            #expect(
+                FileManager.default.fileExists(atPath: colorset.path),
+                "Tokens/\(name) is missing from the catalogue"
+            )
         }
-    #endif
+    }
 }

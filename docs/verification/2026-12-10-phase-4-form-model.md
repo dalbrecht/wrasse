@@ -40,7 +40,9 @@
 
 - **The screens.** Nothing draws the form yet; part 2 adds the SwiftUI views, strings and
   snapshot baselines, and part 3 the markup canvas.
-- **Colours on iOS.** The catalogue test runs on the macOS runner with `NSColor(named:)`; the
-  iOS build compiles the same catalogue but no test reads it on a device.
+- **Colours at run time.** `swift build` copies the package's asset catalogue without compiling
+  it; only an Xcode build runs actool. The test therefore checks that every palette name has a
+  colourset in the catalogue's source, and Task 4.4's example app (built by Xcode) is where the
+  colours are first seen resolving.
 - **The background upload.** Send starts a flush on a detached task; a background
   `URLSession` that survives the app being suspended is not built yet.
