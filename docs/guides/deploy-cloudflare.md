@@ -59,14 +59,19 @@ ignored.
 
 ## 5. Set the admin token
 
-Generate a long random token and store it as a secret. It never goes in a file.
+Generate a long random token, save it in your password manager, then store the same value as
+a secret. Save it first: Cloudflare never shows a secret again once it is set. It never goes in
+a file.
 
 ```bash
-openssl rand -hex 32 | npx wrangler secret put WRASSE_ADMIN_TOKEN
+WRASSE_ADMIN_TOKEN="$(openssl rand -hex 32)"
+echo "$WRASSE_ADMIN_TOKEN"   # copy this into your password manager now
+printf '%s' "$WRASSE_ADMIN_TOKEN" | npx wrangler secret put WRASSE_ADMIN_TOKEN
 ```
 
-Keep the token in your password manager. `wrasse-cli` and agents send it as `Authorization:
-Bearer <token>` on the admin routes. To rotate it, put a new one and update the clients.
+Step 7 uses `$WRASSE_ADMIN_TOKEN`; in a new shell, set it again from your password manager.
+`wrasse-cli` and agents send the token as `Authorization: Bearer <token>` on the admin routes.
+To rotate it, generate and save a new one, put it, and update the clients.
 
 ## 6. Deploy
 
@@ -94,8 +99,8 @@ curl -X POST https://<wrasse.example.com>/v1/testers \
   -d '{"app_id": "example-app", "name": "<tester name>"}'
 ```
 
-Replace `<tester name>` with who the tester is. Put the returned `token` in that tester's build configuration (`WrasseConfig`). To revoke it,
-send `DELETE /v1/testers/{id}`. The token stops working at once.
+Replace `<tester name>` with who the tester is. Put the returned `token` in that tester's build
+configuration (`WrasseConfig`). To revoke it, send `DELETE /v1/testers/{id}`. The token stops working at once.
 
 ## Troubleshooting
 
