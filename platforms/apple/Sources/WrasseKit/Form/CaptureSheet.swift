@@ -42,7 +42,7 @@ public struct CaptureSheet: View {
                 Color.clear
             }
         }
-        .tint(WrassePalette.accent)
+        .wrasseStyle()
         .onChange(of: flow.isClosed) { _, isClosed in
             if isClosed {
                 onClose()
@@ -262,6 +262,12 @@ struct QueuedView: View {
 }
 
 extension View {
+    /// The form's look, shared by every screen of the sheet and by its snapshot tests so they
+    /// draw what testers see: the reef accent on buttons, toggles and pickers.
+    func wrasseStyle() -> some View {
+        tint(WrassePalette.accent)
+    }
+
     /// The compact title a sheet uses on iOS; the Mac has no such mode.
     func inlineNavigationTitle() -> some View {
         #if os(iOS)

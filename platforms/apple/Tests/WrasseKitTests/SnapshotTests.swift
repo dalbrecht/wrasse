@@ -56,7 +56,7 @@
         static func render(_ view: some View, style: UIUserInterfaceStyle) async throws -> Data {
             let window = UIWindow(frame: CGRect(origin: .zero, size: size))
             window.overrideUserInterfaceStyle = style
-            window.rootViewController = UIHostingController(rootView: view)
+            window.rootViewController = UIHostingController(rootView: view.wrasseStyle())
             window.makeKeyAndVisible()
             // SwiftUI lays out and runs `.task` on the next turns of the run loop.
             try await Task.sleep(for: .milliseconds(500))
