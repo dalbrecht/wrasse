@@ -27,11 +27,14 @@
 | Check | Result |
 | --- | --- |
 | `make ci-apple` (CI, `macos-15`), now with `ios-example` | see the PR's evidence table |
-| The app launches on the simulator (CI screenshots, reviewed) | see the PR |
+| The app installs and launches on the iPhone 16 simulator, and `simctl` captures light and dark screenshots | passes in CI |
 | `make ci-standards` | passes locally |
 
 ## Not verified
 
+- **What the launch screenshots show.** CI uploads them as the `example-screenshots`
+  artifact, but this session's network can't download artifacts, so nobody has looked at them
+  yet. Part 2's walk covers the same screens.
 - **A report end to end.** No server runs in CI next to the simulator, and shaking, the
   screenshot prompt and the form need a person at the simulator or a device. Part 2 walks
   them, with the `arch-11` §3 and `arch-07` §9 audits.
