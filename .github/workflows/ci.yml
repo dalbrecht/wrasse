@@ -43,7 +43,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - id: filter
         if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/ci/routing.yml
 
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Installs the exact toolchain pinned in rust-toolchain.toml.
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: make ci-rs
 
   js:
@@ -74,8 +74,8 @@ jobs:
       - run: cargo install --locked wasm-bindgen-cli@0.2.130
       # Builds the Worker for the wrangler dev tests (crates/wrasse-worker/package.json).
       - run: cargo install --locked worker-build@0.9.0
-      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -91,7 +91,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gantry lint compares rulings against the base ref
-      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.4"
           cache: false
@@ -127,7 +127,7 @@ jobs:
         run: scripts/regen-bindings-fix.sh platforms/apple
       - name: Upload the regeneration patch
         if: failure() && hashFiles('regen.patch') != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regen-patch-apple
           path: regen.patch
@@ -138,7 +138,7 @@ jobs:
           EXAMPLE_SCREENSHOT_DIR: ${{ runner.temp }}/example-screenshots
       - name: Upload the example app's screenshots
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: example-screenshots
           path: ${{ runner.temp }}/example-screenshots
@@ -157,7 +157,7 @@ jobs:
         run: scripts/snapshot-baseline-fix.sh
       - name: Upload the snapshot patch and the screens that changed
         if: steps.lane.outcome == 'failure'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapshot-baselines
           path: |
@@ -182,7 +182,7 @@ jobs:
           # The binding auto-fix pushes to the PR branch, so check out the branch, not the merge ref.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       # Gradle 8.14 and Kotlin 2.0 do not run on the image's default JDK (25); pin the build JDK.
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -200,7 +200,7 @@ jobs:
         run: scripts/regen-bindings-fix.sh platforms/android
       - name: Upload the regeneration patch
         if: failure() && hashFiles('regen.patch') != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regen-patch-android
           path: regen.patch
@@ -241,7 +241,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0 # the Conventional Commits check reads the PR's commits
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           # setup-node v5 caches the `packageManager` (pnpm) by default; this lane runs plain node.
