@@ -34,3 +34,5 @@ platforms/android/build/
 platforms/apple/build/
 platforms/android/aar/build/
 platforms/android/aar/src/main/jniLibs/
+crates/wrasse-worker/wrangler.toml
+.wrangler/
