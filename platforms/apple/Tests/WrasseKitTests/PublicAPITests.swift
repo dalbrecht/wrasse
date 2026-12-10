@@ -51,6 +51,23 @@ extension WrasseTests {
             #expect(flushed.remaining == 1)
         }
 
+        @Test func shouldSendOnlyTheScreenshotTheTesterApproved() throws {
+            let report = try openReport()
+            // A marked-up copy: the original's pixels must not reach the queue.
+            let edited = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0xED])
+            try Wrasse.attach(
+                edited,
+                to: report,
+                kind: .screenshot,
+                mime: "image/png",
+                isAnnotated: true
+            )
+            let prepared = try Wrasse.prepare(report, form: bug)
+            #expect(prepared.attachments.map(\.bytes) == [edited])
+            Wrasse.discard(report)
+            Wrasse.formDidClose()
+        }
+
         @Test func shouldCloseADiscardedReport() throws {
             let report = try openReport()
             Wrasse.discard(report)

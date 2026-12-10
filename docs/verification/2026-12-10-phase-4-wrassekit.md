@@ -33,9 +33,11 @@ without the form (Task 4.3).
 - **Capture.** The key window is drawn with `drawHierarchy(afterScreenUpdates: false)` before
   anything else, so the form never appears in its own screenshot. After a system screenshot
   the window is captured when the prompt is offered, not when the tester accepts it, so the
-  report shows the screen they took rather than the prompt or a later screen. If the core refuses the
-  image, the draft opens without it (`capture-screenshot`) and the reason goes to the log
-  buffer.
+  report shows the screen they took rather than the prompt or a later screen. The image
+  travels in the `PendingReport` but is not attached to the draft: the form attaches the
+  version the tester approves, original or marked up, so blurred pixels never reach the queue
+  (`capture-markup`). Sending without a screenshot the core refuses is the form's job
+  (Task 4.3).
 - **`ReportSession`** mints the ULID (`SecRandomCopyBytes`), builds the trigger JSON with the
   device, screen, orientation and appearance, and opens the draft.
 - The Mac shell is a stub until Phase 9: no capture and no triggers, so the tests run there.
@@ -50,7 +52,8 @@ without the form (Task 4.3).
 
 The unit tests cover the configuration JSON byte for byte, the Keychain query and attributes,
 every trigger rule, ULID vectors, the shake detector, the trigger JSON byte for byte, the
-session against the real core (attach, prepare, submit to the queue, a refused screenshot) and
+session against the real core (open, submit to the queue, the screenshot left unattached),
+only the approved screenshot reaching the report, and
 the facade's flow on the main actor: sensors off without a tester, the screenshot kept from the
 prompt, and a custom form's attach, prepare, submit, discard and flush through the public API
 alone (`PublicAPITests.swift` has no `@testable` import).

@@ -168,7 +168,9 @@ extension Wrasse {
         try configuredSession().core.prepare(draft: report.draft, form: form)
     }
 
-    /// Adds an attachment, such as the marked-up screenshot, to an open report.
+    /// Adds an attachment to an open report. A form attaches the screenshot here, original or
+    /// marked up, as the tester approved it; nothing else attaches it. If the core refuses the
+    /// screenshot, send the report without it (ruling `capture-screenshot`).
     ///
     /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Draft` for a closed report, an
     ///   empty or oversized attachment, or too many attachments.

@@ -14,7 +14,7 @@ struct ReportSessionTests {
         includeLogs: true
     )
 
-    @Test func shouldOpenADraftWithTheScreenshotAndQueueIt() throws {
+    @Test func shouldOpenADraftAndQueueIt() throws {
         let session = try ReportSession(
             configuration: Fixtures.configuration(),
             testerToken: Fixtures.testerToken
@@ -27,15 +27,26 @@ struct ReportSessionTests {
         #expect(pending.screenshotPNG == Fixtures.png)
         #expect(pending.reportID.hasPrefix("01M9C0GHSJ"))
 
-        let prepared = try session.core.prepare(draft: pending.draft, form: bug)
-        #expect(prepared.attachments.count == 1)
-
         let submitted = try session.core.submit(draft: pending.draft, form: bug)
         #expect(submitted.reportId == pending.reportID)
         #expect(try session.core.queueLen() == 1)
     }
 
-    @Test func shouldSendAReportWithoutAScreenshotWhenCaptureFails() throws {
+    @Test func shouldLeaveTheScreenshotForTheFormToAttach() throws {
+        let session = try ReportSession(
+            configuration: Fixtures.configuration(),
+            testerToken: Fixtures.testerToken
+        )
+        let pending = try session.begin(
+            at: Fixtures.now,
+            device: Fixtures.device,
+            screenshotPNG: Fixtures.png
+        )
+        let prepared = try session.core.prepare(draft: pending.draft, form: bug)
+        #expect(prepared.attachments.isEmpty)
+    }
+
+    @Test func shouldTreatAnEmptyCaptureAsNone() throws {
         let session = try ReportSession(
             configuration: Fixtures.configuration(),
             testerToken: Fixtures.testerToken
@@ -43,18 +54,8 @@ struct ReportSessionTests {
         let device = Fixtures.device
         let missing = try session.begin(at: Fixtures.now, device: device, screenshotPNG: nil)
         #expect(missing.screenshotPNG == nil)
-
-        // The core refuses an empty capture; the draft stays open without it.
         let empty = try session.begin(at: Fixtures.now, device: device, screenshotPNG: Data())
         #expect(empty.screenshotPNG == nil)
-        let prepared = try session.core.prepare(draft: empty.draft, form: bug)
-        #expect(prepared.attachments.isEmpty)
-
-        // The reason reaches the log buffer, so the next report carries it.
-        let next = try session.begin(at: Fixtures.now, device: device, screenshotPNG: nil)
-        let withLogs = try session.core.prepare(draft: next.draft, form: bug)
-        let log = withLogs.attachments.last.map { String(decoding: $0.bytes, as: UTF8.self) }
-        #expect(log?.contains("couldn't attach the screenshot") == true)
     }
 
     @Test func shouldCreateTheQueueDirectory() throws {

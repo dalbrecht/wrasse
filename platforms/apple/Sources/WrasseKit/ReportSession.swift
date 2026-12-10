@@ -2,13 +2,16 @@
 import Foundation
 import WrasseFFI
 
-/// A draft opened by a trigger: the core's draft id, plus the screenshot the form shows.
+/// A draft opened by a trigger: the core's draft id, plus the screenshot the form shows. The
+/// screenshot is not in the draft yet; the form attaches the version the tester approves with
+/// `Wrasse.attach(_:to:kind:mime:isAnnotated:)`, or none.
 public struct PendingReport: Sendable, Equatable {
     /// The core's id for the open draft.
     public let draft: UInt64
     /// The report's id (a ULID), the same on every retry.
     public let reportID: String
-    /// The screenshot taken when the trigger fired, as PNG; nil when capture failed.
+    /// The screenshot taken when the trigger fired, as PNG; nil when capture failed. Not yet
+    /// attached to the draft.
     public let screenshotPNG: Data?
 }
 
@@ -37,10 +40,10 @@ final class ReportSession {
         self.hasTesterToken = token != nil
     }
 
-    /// Opens a draft for a trigger that fired at `now`, and attaches the screenshot if there is
-    /// one. If the screenshot can't be attached, the draft stays open without it (ruling
-    /// `capture-screenshot`). The reason goes to the log buffer, so later reports carry it;
-    /// this one froze its logs when the draft opened.
+    /// Opens a draft for a trigger that fired at `now`. The screenshot rides along in the
+    /// `PendingReport` but is not attached: the form attaches the version the tester approves,
+    /// original or marked up, so pixels they blurred never reach the queue (ruling
+    /// `capture-markup`). An empty capture counts as none.
     func begin(
         at now: Date,
         device: DeviceSnapshot,
@@ -50,22 +53,7 @@ final class ReportSession {
         let reportID = try ULID.make(at: now)
         let trigger = TriggerPayload(now: now, id: reportID, device: device, state: state)
         let draft = try core.beginReport(triggerJson: trigger.json())
-        var attached = screenshotPNG
-        if let png = screenshotPNG {
-            do {
-                try core.attach(
-                    draft: draft,
-                    kind: .screenshot,
-                    mime: "image/png",
-                    bytes: png,
-                    annotated: false
-                )
-            } catch {
-                let reason = "Wrasse couldn't attach the screenshot: \(error)"
-                core.logLine(level: .warn, message: reason)
-                attached = nil
-            }
-        }
-        return PendingReport(draft: draft, reportID: reportID, screenshotPNG: attached)
+        let screenshot = screenshotPNG.flatMap { $0.isEmpty ? nil : $0 }
+        return PendingReport(draft: draft, reportID: reportID, screenshotPNG: screenshot)
     }
 }
