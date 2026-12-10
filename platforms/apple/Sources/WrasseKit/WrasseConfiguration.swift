@@ -71,6 +71,9 @@ public struct WrasseConfiguration: Sendable, Equatable {
         self.isPencilDoubleTapEnabled = isPencilDoubleTapEnabled
     }
 
+    /// The kinds the core offers when a configuration names none, in order.
+    public static let defaultKinds = ["bug", "idea", "ux", "question"]
+
     /// `Application Support/Wrasse/queue` in the app's container.
     public static var defaultQueueDirectory: URL {
         URL.applicationSupportDirectory.appending(path: "Wrasse/queue", directoryHint: .isDirectory)

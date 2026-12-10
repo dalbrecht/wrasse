@@ -10,10 +10,17 @@ cells:
   windows: A SelectorBar for the kinds and a ComboBox for severity, shown only for Bug.
   web: A radio group styled as segments for the kinds and a select for severity, shown only for Bug.
 refs: ['@screen:capture.form#kind', '@screen:capture.form#severity']
+amendments:
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged."
+    change: none
+    replaces: none
+    assertions:
+      - {kind: unit-test, ref: ReportFormModelTests.shouldShowSeverityOnlyForABug, platform: ios}
+      - kind: unit-test
+        ref: ReportFormModelTests.shouldListTheKindsTheAppConfigures
+        platform: ios
 ---
 The core validates kind and severity (a severity on a non-bug is an error), so the form never lets the two disagree.
-
-Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
-
-- `should show severity only for a bug`
-- `should list the kinds the app configures`

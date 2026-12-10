@@ -13,10 +13,23 @@ refs:
   - '@screen:capture.markup#canvas'
   - '@screen:capture.markup#tools'
   - '@screen:capture.markup#done'
+amendments:
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged."
+    change: none
+    replaces: none
+    assertions:
+      - kind: unit-test
+        ref: ReportFormModelTests.shouldReturnTheMarkedImageAsTheThumbnail
+        platform: ios
+      - kind: unit-test
+        ref: PublicAPI.shouldSendOnlyTheScreenshotTheTesterApproved
+        platform: ios
 ---
 The platform's own drawing tools win where they exist (PencilKit, Windows Ink); Wrasse draws only what the platform lacks. Blur is how a tester hides private data, so it must never be reversible in the uploaded file.
 
-Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
+Assertions to add with the rest of Task 4.3:
 
 - `should bake blur into the uploaded pixels`
-- `should return the marked image as the thumbnail`

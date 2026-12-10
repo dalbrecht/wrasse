@@ -14,11 +14,21 @@ refs:
   - '@screen:capture.form#waiting'
   - '@screen:capture.queued#reports'
   - '@screen:capture.queued#retry'
+amendments:
+  - date: "2026-12-10"
+    pass: "001"
+    by: design
+    summary: "iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged."
+    change: none
+    replaces: none
+    assertions:
+      - kind: unit-test
+        ref: ReportFormModelTests.shouldDismissTheFormAsSoonAsTheReportIsQueued
+        platform: ios
 ---
 The tester's time is the budget: Send never waits on the network. Waiting reports are visible, never silently lost.
 
-Assertions to add when the iOS tests land (Tasks 4.2 and 4.3):
+Assertions to add with the rest of Task 4.3:
 
-- `should dismiss the form as soon as the report is queued`
 - `should show the waiting banner with the queued count`
 - `should name the next step when the server rejects a report`

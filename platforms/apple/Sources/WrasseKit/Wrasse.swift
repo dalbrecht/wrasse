@@ -211,6 +211,25 @@ extension Wrasse {
         try owningSession(of: report).core.submit(draft: report.draft, form: form)
     }
 
+    /// The configuration Wrasse runs with; nil before `configure`.
+    public static var configuration: WrasseConfiguration? {
+        session?.configuration
+    }
+
+    /// The kinds the form offers, in order: the configuration's, or the core's defaults.
+    public static var offeredKinds: [String] {
+        let configured = session?.configuration.kinds ?? []
+        return configured.isEmpty ? WrasseConfiguration.defaultKinds : configured
+    }
+
+    /// How many reports wait in the offline queue, for the form's banner.
+    ///
+    /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Queue` when the queue's
+    ///   storage can't be read.
+    public static func waitingReportCount() throws -> Int {
+        Int(try configuredSession().core.queueLen())
+    }
+
     /// Closes a report without sending it. Discarding a closed report does nothing.
     public static func discard(_ report: PendingReport) {
         guard let session, session.id == report.sessionID else {
