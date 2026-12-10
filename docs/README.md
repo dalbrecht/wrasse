@@ -47,5 +47,6 @@
 | [Task 4.3 part 3: screenshot markup](verification/2026-12-10-phase-4-markup.md) | Verification | historical |
 | [Task 4.3 part 4: snapshot tests](verification/2026-12-10-phase-4-snapshots.md) | Verification | historical |
 | [Task 4.4 part 1: the iOS example app](verification/2026-12-10-phase-4-example-app.md) | Verification | historical |
+| [Task 5.1: wrasse-cli.toml and the admin client](verification/2026-12-10-phase-5-cli-config.md) | Verification | historical |
 | [Design system](../design-system/README.md) | Guide | live |
 | [Flows](flows/README.md) | Guide | live |

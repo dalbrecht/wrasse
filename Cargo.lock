@@ -2198,6 +2198,16 @@ dependencies = [
 [[package]]
 name = "wrasse-cli"
 version = "0.0.0"
+dependencies = [
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "ureq",
+ "wrasse-server",
+]
 
 [[package]]
 name = "wrasse-core"

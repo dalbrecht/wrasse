@@ -19,5 +19,5 @@ fn should_exit_two_and_explain_on_stderr_without_a_command() {
         .output()
         .expect("the wrasse binary runs");
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("Phase 5"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no command given"));
 }

@@ -13,5 +13,17 @@ publish = true
 name = "wrasse"
 path = "src/main.rs"
 
+[dependencies]
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wrasse-server = { path = "../wrasse-server" }
+
 [lints]
 workspace = true

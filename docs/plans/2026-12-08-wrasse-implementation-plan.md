@@ -222,7 +222,7 @@ shells; 11 hardening and the open-source release.
 
 ### Phase 5: Triage CLI
 
-- [ ] **Task 5.1:** `wrasse-cli.toml` (admin endpoint, sinks, token env names) and admin
+- [x] **Task 5.1:** `wrasse-cli.toml` (admin endpoint, sinks, token env names) and admin
   client.
 - [ ] **Task 5.2:** `wrasse pull` into `.wrasse/inbox/{id}/` with `DIGEST.md`; the 7-day expiry
   warning — test: golden digest output.
