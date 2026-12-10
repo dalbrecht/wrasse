@@ -67,6 +67,8 @@ apple: # make ci-apple — Swift package tests and UniFFI Swift drift (macOS run
   - "scripts/gen-bindings.sh"
   - "scripts/regen-bindings-fix.sh"
   - "scripts/build-xcframework.sh"
+  - "scripts/ios-snapshots.sh"
+  - "scripts/snapshot-baseline-fix.sh"
   - "conformance/**"
   - ".swift-format"
 
