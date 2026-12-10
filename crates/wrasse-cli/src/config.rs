@@ -45,7 +45,13 @@ pub struct CliConfig {
     pub admin: AdminConfig,
     /// The issue sinks, in file order.
     pub sinks: Vec<SinkConfig>,
+    /// `[retention] unreduced_days`: how long the server keeps an unreduced report, so `pull`
+    /// can warn before it goes. Set it when the server's `wrasse.toml` changes the default.
+    pub unreduced_days: u16,
 }
+
+/// The server's default `[retention] unreduced_days` (spec: Configuration).
+pub const DEFAULT_UNREDUCED_DAYS: u16 = 30;
 
 /// `[admin]`: the server's admin API.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +140,14 @@ struct RawConfig {
     admin: RawAdmin,
     #[serde(default)]
     sinks: Vec<RawSink>,
+    #[serde(default)]
+    retention: RawRetention,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRetention {
+    unreduced_days: Option<u16>,
 }
 
 #[derive(Deserialize)]
@@ -244,12 +258,24 @@ impl CliConfig {
                 settings: sink.settings,
             });
         }
+        let unreduced_days = raw
+            .retention
+            .unreduced_days
+            .unwrap_or(DEFAULT_UNREDUCED_DAYS);
+        if unreduced_days == 0 {
+            return Err(invalid(
+                "retention.unreduced_days".to_owned(),
+                "is 0; set it to the server's [retention] unreduced_days (30 by default)"
+                    .to_owned(),
+            ));
+        }
         Ok(Self {
             admin: AdminConfig {
                 endpoint,
                 token_env: raw.admin.token_env,
             },
             sinks,
+            unreduced_days,
         })
     }
 
@@ -375,7 +401,19 @@ mod tests {
 
     #[test]
     fn should_accept_a_file_without_sinks() {
-        assert_eq!(parse(ADMIN).unwrap().sinks.len(), 0);
+        let config = parse(ADMIN).unwrap();
+        assert_eq!(config.sinks.len(), 0);
+        assert_eq!(config.unreduced_days, DEFAULT_UNREDUCED_DAYS);
+    }
+
+    #[test]
+    fn should_read_the_servers_retention_when_it_differs() {
+        let config = parse(&format!("{ADMIN}[retention]\nunreduced_days = 14\n")).unwrap();
+        assert_eq!(config.unreduced_days, 14);
+        let error = message(&format!("{ADMIN}[retention]\nunreduced_days = 0\n"));
+        assert!(error.contains("retention.unreduced_days is 0"), "{error}");
+        let error = message(&format!("{ADMIN}[retention]\nunreduced_days = -1\n"));
+        assert!(error.contains("line 5"), "{error}");
     }
 
     #[test]

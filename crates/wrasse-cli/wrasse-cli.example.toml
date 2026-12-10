@@ -7,6 +7,11 @@
 endpoint  = "https://wrasse.example.com"
 token_env = "WRASSE_ADMIN_TOKEN"
 
+# Optional: the server's [retention] unreduced_days, when it is not the default 30, so
+# `wrasse pull` warns 7 days before reports expire.
+# [retention]
+# unreduced_days = 30
+
 # Issue sinks (Phase 6 files through them). `type` is montipora, github or webhook; `apps`
 # limits a sink to some apps (every app when left out); other keys are the sink's settings.
 [[sinks]]
