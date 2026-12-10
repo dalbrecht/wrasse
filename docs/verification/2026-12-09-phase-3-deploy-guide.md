@@ -32,7 +32,7 @@
 
 | Check | Result |
 | --- | --- |
-| `make ci-js` | passes; the dry run builds the deploy build and lists the `DB`, `BLOBS` and `WRASSE_CONFIG` bindings, beside the 14 `wrangler dev` tests |
+| `make ci-js` | passes; the dry run builds the deploy build and lists the `DB`, `BLOBS` and `WRASSE_CONFIG` bindings, beside the 16 `wrangler dev` tests |
 | `make ci-standards` | passes |
 
 ## Not verified
