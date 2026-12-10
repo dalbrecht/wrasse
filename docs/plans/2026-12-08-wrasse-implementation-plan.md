@@ -224,7 +224,7 @@ shells; 11 hardening and the open-source release.
 
 - [x] **Task 5.1:** `wrasse-cli.toml` (admin endpoint, sinks, token env names) and admin
   client.
-- [ ] **Task 5.2:** `wrasse pull` into `.wrasse/inbox/{id}/` with `DIGEST.md`; the 7-day expiry
+- [x] **Task 5.2:** `wrasse pull` into `.wrasse/inbox/{id}/` with `DIGEST.md`; the 7-day expiry
   warning — test: golden digest output.
 - [ ] **Task 5.3:** `colonies`, `group`, `dismiss --reason`, `note`, `tester add|revoke`.
 

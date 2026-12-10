@@ -404,12 +404,28 @@ impl<H: HttpClient> AdminClient<H> {
     /// [`AdminError`] when the call fails; [`AdminError::Refused`] with `not_found` when there
     /// is no such report.
     pub fn report(&self, report_id: &str) -> Result<Report, AdminError> {
-        self.call_json(
+        self.report_document(report_id).map(|(report, _)| report)
+    }
+
+    /// One report, both parsed and as the JSON the server sent, so a caller can keep every
+    /// field, including ones this version does not know.
+    ///
+    /// # Errors
+    /// As [`Self::report`].
+    pub fn report_document(&self, report_id: &str) -> Result<(Report, Value), AdminError> {
+        const OPERATION: &str = "GET /v1/reports/{id}";
+        let document: Value = self.call_json(
             Method::Get,
             &format!("/v1/reports/{}", encode(report_id)),
-            "GET /v1/reports/{id}",
+            OPERATION,
             None,
-        )
+        )?;
+        let report =
+            Report::deserialize(&document).map_err(|error| AdminError::UnexpectedAnswer {
+                operation: OPERATION.to_owned(),
+                reason: error.to_string(),
+            })?;
+        Ok((report, document))
     }
 
     /// An attachment's bytes.
