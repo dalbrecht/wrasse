@@ -311,6 +311,57 @@ fn should_leave_out_a_report_closed_while_pulling_and_remove_its_copy() {
     assert!(!digest.contains(SECOND), "{digest}");
 }
 
+/// Triages `SECOND` just before the client lists the triaged reports, after it has already
+/// listed `SECOND` among the new ones, as another triager might.
+struct TriageBetweenLists<'a> {
+    host: &'a InProcessServer,
+    has_triaged: Cell<bool>,
+}
+
+impl HttpClient for &TriageBetweenLists<'_> {
+    fn send(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
+        let is_triaged_list =
+            request.method == Method::Get && request.url.contains("status=triaged");
+        if is_triaged_list && !self.has_triaged.replace(true) {
+            let admin = AdminClient::new(self.host, BASE, ADMIN_TOKEN);
+            admin
+                .patch_report(
+                    SECOND,
+                    &ReportPatch {
+                        status: Some("triaged".to_owned()),
+                        ..ReportPatch::default()
+                    },
+                )
+                .unwrap();
+        }
+        self.host.send(request)
+    }
+}
+
+#[test]
+fn should_pull_a_report_once_when_it_moves_between_the_two_lists() {
+    let host = seeded();
+    let racing = TriageBetweenLists {
+        host: &host,
+        has_triaged: Cell::new(false),
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let inbox = directory.path().join("inbox");
+    let summary = pull(
+        &AdminClient::new(&racing, BASE, ADMIN_TOKEN),
+        &options(&inbox, RECEIVED),
+    )
+    .unwrap();
+    assert!(racing.has_triaged.get());
+    assert_eq!(summary.reports, 2);
+    let digest = std::fs::read_to_string(summary.digest).unwrap();
+    assert_eq!(
+        digest.matches(&format!("### {SECOND}")).count(),
+        1,
+        "{digest}"
+    );
+}
+
 #[test]
 fn should_name_the_fix_when_the_inbox_cannot_be_written() {
     let host = seeded();

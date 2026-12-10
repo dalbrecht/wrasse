@@ -150,6 +150,9 @@ pub fn pull<H: HttpClient>(
     }
     listed
         .sort_by(|left, right| (&left.received_at, &left.id).cmp(&(&right.received_at, &right.id)));
+    // A report triaged between the two list requests appears in both; its detail request below
+    // reads its current status, so one copy is enough.
+    listed.dedup_by(|later, earlier| later.id == earlier.id);
     for report in &listed {
         check_name(&report.id, "report")?;
     }
