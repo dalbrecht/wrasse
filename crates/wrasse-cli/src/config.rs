@@ -192,7 +192,7 @@ impl CliConfig {
     pub fn parse(path: &Path, text: &str) -> Result<Self, ConfigError> {
         let raw: RawConfig = toml::from_str(text).map_err(|error| ConfigError::Malformed {
             path: path.to_owned(),
-            reason: error.to_string().trim_end().replace('\n', " "),
+            reason: describe_parse_error(text, &error),
         })?;
         let invalid = |key: String, reason: String| ConfigError::Invalid {
             path: path.to_owned(),
@@ -271,12 +271,11 @@ impl CliConfig {
 /// The endpoint without a trailing slash, or why it is refused. The admin token goes in every
 /// request, so plain `http` is allowed only where it never leaves the machine.
 fn check_endpoint(endpoint: &str) -> Result<String, String> {
+    // The value is never repeated back: a mistyped endpoint can carry a password in it.
     const REASON: &str = "must be an https:// URL with a host and no user, query or fragment \
                           (http:// only for localhost)";
     let trimmed = endpoint.trim().trim_end_matches('/');
-    let (scheme, rest) = trimmed
-        .split_once("://")
-        .ok_or_else(|| format!("is {endpoint:?}; it {REASON}"))?;
+    let (scheme, rest) = trimmed.split_once("://").ok_or_else(|| REASON.to_owned())?;
     let authority = rest.split('/').next().unwrap_or_default();
     let has_extras = rest.contains(['?', '#']) || authority.contains('@');
     // A bracketed IPv6 host keeps its colons; any other host ends at the port's colon.
@@ -292,9 +291,25 @@ fn check_endpoint(endpoint: &str) -> Result<String, String> {
         _ => false,
     };
     if host.is_empty() || has_extras || !is_allowed {
-        return Err(format!("is {endpoint:?}; it {REASON}"));
+        return Err(REASON.to_owned());
     }
     Ok(trimmed.to_owned())
+}
+
+/// The parser's message and line, without the source snippet `toml` prints: that snippet
+/// would repeat the offending line, which may hold a secret written in the wrong place.
+fn describe_parse_error(text: &str, error: &toml::de::Error) -> String {
+    let message = error.message().trim_end().replace('\n', " ");
+    match error.span() {
+        Some(span) => {
+            let line = text
+                .get(..span.start)
+                .map_or(0, |before| before.matches('\n').count())
+                + 1;
+            format!("line {line}: {message}")
+        }
+        None => message,
+    }
 }
 
 /// Accepts a portable environment variable name: an uppercase letter or underscore, then
@@ -308,10 +323,11 @@ fn check_variable_name(name: &str) -> Result<(), String> {
     if is_valid {
         Ok(())
     } else {
-        Err(format!(
-            "is {name:?}, not an environment variable name such as WRASSE_ADMIN_TOKEN; name the \
+        Err(
+            "is not an environment variable name such as WRASSE_ADMIN_TOKEN; name the \
              variable that holds the secret, never the secret itself"
-        ))
+                .to_owned(),
+        )
     }
 }
 
@@ -409,6 +425,27 @@ mod tests {
             "{ADMIN}[[sinks]]\nname = \"gh\"\ntype = \"github\"\ntoken_env = \"gh-token\"\n"
         ));
         assert!(error.contains("sinks[0].token_env"), "{error}");
+    }
+
+    #[test]
+    fn should_never_repeat_a_rejected_value_that_may_be_a_secret() {
+        let pasted = "pasted-credential-0123456789abcdef";
+        for text in [
+            format!("[admin]\nendpoint = \"https://w.example.com\"\ntoken_env = \"{pasted}\"\n"),
+            format!(
+                "[admin]\nendpoint = \"https://user:{pasted}@w.example.com\"\ntoken_env = \"T\"\n"
+            ),
+            format!(
+                "{ADMIN}[[sinks]]\nname = \"gh\"\ntype = \"github\"\ntoken_env = \"{pasted}\"\n"
+            ),
+            format!("{ADMIN}[[sinks]]\nname = \"gh\"\ntype = \"github\"\ntoken = \"{pasted}\"\n"),
+            format!(
+                "[admin]\nendpoint = \"https://w.example.com\"\ntoken_env = \"T\"\ntoken = \"{pasted}\"\n"
+            ),
+        ] {
+            let error = message(&text);
+            assert!(!error.contains("0123456789abcdef"), "{error}");
+        }
     }
 
     #[test]
