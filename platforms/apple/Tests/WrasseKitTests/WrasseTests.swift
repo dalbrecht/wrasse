@@ -16,6 +16,7 @@ struct WrasseTests {
         Wrasse.currentDevice = { Fixtures.device }
         Wrasse.clock = { Fixtures.now }
         Wrasse.makeTriggers = { _ in nil }
+        Wrasse.isPresenting = false
     }
 
     /// Configures Wrasse and records what it presents.
@@ -117,13 +118,55 @@ struct WrasseTests {
     @Test func shouldSayHowToFixAReportCallBeforeConfigure() throws {
         _ = try configure(token: Fixtures.testerToken)
         Wrasse.session = nil
-        let report = PendingReport(draft: 1, reportID: "x", screenshotPNG: nil)
+        let report = PendingReport(draft: 1, reportID: "x", screenshotPNG: nil, sessionID: UUID())
         let form = ReportForm(kind: "bug", severity: nil, note: "", tags: [], includeLogs: false)
         #expect(throws: WrasseKitError.notConfigured) {
             try Wrasse.submit(report, form: form)
         }
         let message = WrasseKitError.notConfigured.errorDescription ?? ""
         #expect(message.contains("Call Wrasse.configure at launch"))
+    }
+
+    @Test func shouldRefuseAReportFromBeforeTheTesterEnrolledAgain() throws {
+        let store = MemoryTokenStore(token: Fixtures.testerToken)
+        try Wrasse.configure(Fixtures.configuration(), tokenStore: store)
+        let shown = Box<[PendingReport]>([])
+        Wrasse.formPresenter = { shown.value.append($0) }
+        Wrasse.present()
+        let old = try #require(shown.value.first)
+
+        try Wrasse.enrol(testerToken: String(repeating: "u", count: 24), tokenStore: store)
+        #expect(Wrasse.isPresenting)
+        Wrasse.formDidClose()
+        Wrasse.present()
+        let new = try #require(shown.value.last)
+        #expect(new.draft == old.draft)
+
+        let form = ReportForm(kind: "bug", severity: nil, note: "", tags: [], includeLogs: false)
+        #expect(throws: WrasseKitError.reportFromEarlierSession) {
+            try Wrasse.submit(old, form: form)
+        }
+        Wrasse.discard(old)
+        #expect(try Wrasse.prepare(new, form: form).reportId == new.reportID)
+    }
+
+    @Test func shouldKeepAWorkingEnrolmentWhenANewTokenIsBad() throws {
+        let store = MemoryTokenStore(token: Fixtures.testerToken)
+        try Wrasse.configure(Fixtures.configuration(), tokenStore: store)
+        #expect(throws: WrasseError.self) {
+            try Wrasse.enrol(testerToken: "too short", tokenStore: store)
+        }
+        #expect(throws: WrasseKitError.invalidTesterToken) {
+            try Wrasse.enrol(testerToken: "", tokenStore: store)
+        }
+        #expect(store.token == Fixtures.testerToken)
+        #expect(Wrasse.session?.hasTesterToken == true)
+
+        Wrasse.session = nil
+        #expect(throws: WrasseKitError.notConfigured) {
+            try Wrasse.enrol(testerToken: String(repeating: "u", count: 24), tokenStore: store)
+        }
+        #expect(store.token == Fixtures.testerToken)
     }
 
     @Test func shouldLogRatherThanFailWithoutAForm() throws {

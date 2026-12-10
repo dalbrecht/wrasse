@@ -44,32 +44,44 @@ public enum Wrasse {
         tokenStore: any TesterTokenStore = KeychainTokenStore()
     ) throws {
         let token = try tokenStore.readToken()
-        let started = try ReportSession(configuration: configuration, testerToken: token)
-        monitor?.stop()
-        monitor = nil
-        session = started
-        isPresenting = false
-        // Without a tester the sensors stay off, so production users pay nothing for Wrasse;
-        // `enrol` configures again once a token arrives.
-        guard started.hasTesterToken else {
-            return
-        }
-        monitor = makeTriggers(configuration)
-        monitor?.start()
+        install(try ReportSession(configuration: configuration, testerToken: token))
     }
 
     /// Saves a tester's token (from an enrolment link or the app's settings) and restarts
-    /// Wrasse with it, so the triggers turn on at once.
+    /// Wrasse with it, so the triggers turn on at once. The core checks the token before it is
+    /// saved, so a bad link leaves a working enrolment alone. A form that is open stays open,
+    /// but its report belonged to the old session: sending it throws
+    /// `WrasseKitError.reportFromEarlierSession`.
     ///
-    /// - Throws: `KeychainError` when the token can't be saved, or what `configure` throws.
+    /// - Throws: `WrasseKitError.notConfigured` before `configure`,
+    ///   `WrasseKitError.invalidTesterToken` for an empty token, `WrasseError.Config` for a
+    ///   malformed one, or `KeychainError` when it can't be saved.
     public static func enrol(
         testerToken: String,
         tokenStore: any TesterTokenStore = KeychainTokenStore()
     ) throws {
-        try tokenStore.saveToken(testerToken)
-        if let configuration = session?.configuration {
-            try configure(configuration, tokenStore: tokenStore)
+        guard let configuration = session?.configuration else {
+            throw WrasseKitError.notConfigured
         }
+        guard !testerToken.isEmpty else {
+            throw WrasseKitError.invalidTesterToken
+        }
+        let started = try ReportSession(configuration: configuration, testerToken: testerToken)
+        try tokenStore.saveToken(testerToken)
+        install(started)
+    }
+
+    /// Makes `started` the session, and runs the sensors only for a tester, so production users
+    /// pay nothing for Wrasse. An open form keeps `isPresenting` until it closes.
+    private static func install(_ started: ReportSession) {
+        monitor?.stop()
+        monitor = nil
+        session = started
+        guard started.hasTesterToken else {
+            return
+        }
+        monitor = makeTriggers(started.configuration)
+        monitor?.start()
     }
 
     /// Opens the form now, as if the tester had shaken the device: for an app's own Report menu
@@ -165,7 +177,7 @@ extension Wrasse {
     /// - Throws: `WrasseKitError.notConfigured`, or `WrasseError.Draft` for a report that is
     ///   already closed or a kind the configuration doesn't offer.
     public static func prepare(_ report: PendingReport, form: ReportForm) throws -> PreparedReport {
-        try configuredSession().core.prepare(draft: report.draft, form: form)
+        try owningSession(of: report).core.prepare(draft: report.draft, form: form)
     }
 
     /// Adds an attachment to an open report. A form attaches the screenshot here, original or
@@ -181,7 +193,7 @@ extension Wrasse {
         mime: String,
         isAnnotated: Bool? = nil
     ) throws {
-        try configuredSession().core.attach(
+        try owningSession(of: report).core.attach(
             draft: report.draft,
             kind: kind,
             mime: mime,
@@ -196,12 +208,15 @@ extension Wrasse {
     /// - Throws: `WrasseKitError.notConfigured`, `WrasseError.Draft` for a closed report or a
     ///   kind the configuration doesn't offer, or `WrasseError.Queue` when storage fails.
     public static func submit(_ report: PendingReport, form: ReportForm) throws -> SubmitResult {
-        try configuredSession().core.submit(draft: report.draft, form: form)
+        try owningSession(of: report).core.submit(draft: report.draft, form: form)
     }
 
     /// Closes a report without sending it. Discarding a closed report does nothing.
     public static func discard(_ report: PendingReport) {
-        session?.core.discard(draft: report.draft)
+        guard let session, session.id == report.sessionID else {
+            return
+        }
+        session.core.discard(draft: report.draft)
     }
 
     /// Uploads every queued report that is due, off the main actor. A server that is down or
@@ -223,18 +238,36 @@ extension Wrasse {
         }
         return session
     }
+
+    /// The current session, if `report` is one of its drafts.
+    private static func owningSession(of report: PendingReport) throws -> ReportSession {
+        let session = try configuredSession()
+        guard session.id == report.sessionID else {
+            throw WrasseKitError.reportFromEarlierSession
+        }
+        return session
+    }
 }
 
 /// Misuse of the facade, as opposed to a failure in the core.
 public enum WrasseKitError: Error, Equatable, LocalizedError {
-    /// A report call came before `Wrasse.configure`.
+    /// A report or enrolment call came before `Wrasse.configure`.
     case notConfigured
+    /// `Wrasse.enrol` got an empty token.
+    case invalidTesterToken
+    /// The report was opened before Wrasse was configured or enrolled again.
+    case reportFromEarlierSession
 
     /// What happened and what to do next.
     public var errorDescription: String? {
         switch self {
         case .notConfigured:
             "Wrasse isn't configured yet. Call Wrasse.configure at launch, before any report call."
+        case .invalidTesterToken:
+            "The tester token is empty. Copy it again from the tester invite and enrol again."
+        case .reportFromEarlierSession:
+            "This report was opened before Wrasse restarted, so it can't be sent. Close the form "
+                + "and report again."
         }
     }
 }

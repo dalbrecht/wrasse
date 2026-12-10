@@ -13,6 +13,9 @@ public struct PendingReport: Sendable, Equatable {
     /// The screenshot taken when the trigger fired, as PNG; nil when capture failed. Not yet
     /// attached to the draft.
     public let screenshotPNG: Data?
+    /// The session that owns the draft. Draft ids restart in each session, so a report from an
+    /// earlier one must never reach the current one's drafts.
+    let sessionID: UUID
 }
 
 /// One configured app: the core and the build it describes. It has no UI and no global state,
@@ -21,6 +24,7 @@ final class ReportSession {
     let configuration: WrasseConfiguration
     let core: WrasseFFI.Wrasse
     let hasTesterToken: Bool
+    let id = UUID()
 
     /// Starts the core for `configuration`, creating the queue directory if needed.
     ///
@@ -54,6 +58,11 @@ final class ReportSession {
         let trigger = TriggerPayload(now: now, id: reportID, device: device, state: state)
         let draft = try core.beginReport(triggerJson: trigger.json())
         let screenshot = screenshotPNG.flatMap { $0.isEmpty ? nil : $0 }
-        return PendingReport(draft: draft, reportID: reportID, screenshotPNG: screenshot)
+        return PendingReport(
+            draft: draft,
+            reportID: reportID,
+            screenshotPNG: screenshot,
+            sessionID: id
+        )
     }
 }

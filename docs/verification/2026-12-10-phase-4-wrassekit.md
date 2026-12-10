@@ -19,6 +19,11 @@ without the form (Task 4.3).
   through `screenshotPrompt`. A form finishes the report through the public `attach`,
   `prepare`, `submit` and `discard`, and `flushQueue()` uploads off the main actor; a call
   before `configure` throws `WrasseKitError.notConfigured`, which says what to do.
+- **Enrolment.** `enrol` builds the new session first, so the core rejects a malformed token
+  before it is saved and a working enrolment survives a bad link. Each `PendingReport`
+  carries its session's id; draft ids restart with every session, so a report opened before
+  enrolling again throws `WrasseKitError.reportFromEarlierSession` instead of writing into a
+  newer report's draft.
 - **`WrasseConfiguration`** writes the core's `WrasseConfig` JSON. The queue defaults to
   `Application Support/Wrasse/queue`.
 - **`KeychainTokenStore`** keeps the tester token as a generic password with
@@ -55,7 +60,7 @@ every trigger rule, ULID vectors, the shake detector, the trigger JSON byte for 
 session against the real core (open, submit to the queue, the screenshot left unattached),
 only the approved screenshot reaching the report, and
 the facade's flow on the main actor: sensors off without a tester, the screenshot kept from the
-prompt, and a custom form's attach, prepare, submit, discard and flush through the public API
+prompt, a bad token leaving the saved one alone, a report from an earlier session refused, and a custom form's attach, prepare, submit, discard and flush through the public API
 alone (`PublicAPITests.swift` has no `@testable` import).
 
 ## Not verified

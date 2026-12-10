@@ -24,6 +24,7 @@ extension WrasseTests {
             let store = MemoryTokenStore(token: Fixtures.testerToken)
             try Wrasse.configure(Fixtures.configuration(), tokenStore: store)
             Wrasse.formPresenter = { shown.value.append($0) }
+            Wrasse.formDidClose()
             Wrasse.present()
             Wrasse.formPresenter = nil
             return try #require(shown.value.first)
