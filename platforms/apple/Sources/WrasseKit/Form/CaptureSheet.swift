@@ -105,7 +105,7 @@ struct ReportFormView: View {
                     }
                 }
                 Section {
-                    ThumbnailView(png: model.screenshotToSend)
+                    thumbnail
                 }
                 Section {
                     Picker(WrasseStrings.kind, selection: $model.kind) {
@@ -166,6 +166,26 @@ struct ReportFormView: View {
                 refreshWaitingCount()
             }
         }
+    }
+
+    /// The thumbnail, which opens markup on iOS until a Send has attached the screenshot.
+    @ViewBuilder private var thumbnail: some View {
+        #if os(iOS)
+            if model.canMarkUp, let png = model.screenshotToSend {
+                NavigationLink {
+                    MarkupScreen(png: png) { marked in
+                        model.useMarkedUpScreenshot(marked)
+                    }
+                } label: {
+                    ThumbnailView(png: png)
+                }
+                .accessibilityHint(WrasseStrings.thumbnailHint)
+            } else {
+                ThumbnailView(png: model.screenshotToSend)
+            }
+        #else
+            ThumbnailView(png: model.screenshotToSend)
+        #endif
     }
 
     private func refreshWaitingCount() {

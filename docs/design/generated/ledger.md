@@ -43,7 +43,7 @@ Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form mo
 - Windows: An InkCanvas over the screenshot with box, arrow and blur added, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
 - Web: A canvas layer over the screenshot with pen, box, arrow and blur, drawn in markup-ink at markup-stroke-width; blur is baked into the pixels.
 
-Latest amendment 2026-12-10: iOS assertions added with WrasseKit and its form model (Tasks 4.2 and 4.3); the answer is unchanged.
+Latest amendment 2026-12-10: iOS markup built (Task 4.3): blur is averaged into the pixels before upload.
 
 ### Capture screenshot
 
