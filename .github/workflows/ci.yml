@@ -104,9 +104,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
-      contents: write # only used by the regen-labelled binding auto-fix
+      contents: write # only used by the regen-labelled binding and snapshot auto-fixes
+      actions: write # the snapshot auto-fix starts CI on the commit it pushes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,7 +131,33 @@ jobs:
         with:
           name: regen-patch-apple
           path: regen.patch
-      - run: make ci-apple
+      - id: lane
+        run: make ci-apple
+        continue-on-error: true
+      - name: Record new snapshot baselines (regen label commits them, otherwise a patch)
+        id: snapshots
+        if: steps.lane.outcome == 'failure' && hashFiles('platforms/apple/Tests/WrasseKitTests/__Snapshots__/*.failed.png') != ''
+        continue-on-error: true
+        env:
+          SHOULD_COMMIT: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'regen') }}
+          HEAD_REF: ${{ github.head_ref }}
+          RUN_ID: ${{ github.run_id }}
+          ARTIFACT_NAME: snapshot-baselines
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/snapshot-baseline-fix.sh
+      - name: Upload the snapshot patch and the screens that changed
+        if: steps.lane.outcome == 'failure'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: snapshot-baselines
+          path: |
+            snapshots.patch
+            platforms/apple/Tests/WrasseKitTests/__Snapshots__/*.png
+          if-no-files-found: ignore
+      - name: Fail when the lane failed
+        if: steps.lane.outcome == 'failure'
+        run: exit 1
 
   android:
     name: Android
