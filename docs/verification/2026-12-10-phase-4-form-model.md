@@ -15,7 +15,9 @@
   on by default, and the screenshot the tester approves (the marked-up copy replaces the
   original). Send attaches that screenshot once, queues the report, closes the form and starts
   an upload in the background; a refused screenshot is left out and the report still goes.
-  Cancel discards the draft.
+  Cancel discards the draft. Once a Send has attached the screenshot, markup locks: the core
+  can't replace an attachment, so a retry after a failed Send never shows a blurred thumbnail
+  over unblurred pixels in the draft.
 - **`CaptureFlow`** puts consent before the first report on a device for an app: Continue
   records it (`UserDefaultsConsentStore`, one key per app) and opens the form; Not now, or
   dismissing the sheet, discards the draft and asks again next time.

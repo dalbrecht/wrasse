@@ -102,10 +102,24 @@ public final class ReportFormModel {
         markedUpScreenshot ?? report.screenshotPNG
     }
 
+    /// Whether the tester can still mark up the screenshot. Once a Send has attached it, the
+    /// draft holds that image and the core can't replace it, so markup is locked rather than
+    /// letting the thumbnail show pixels that won't be sent.
+    public var canMarkUp: Bool {
+        screenshotToSend != nil && !isScreenshotAttached
+    }
+
     /// Replaces the thumbnail with the marked-up image; only it is sent (ruling
     /// `capture-markup`).
-    public func useMarkedUpScreenshot(_ png: Data) {
+    ///
+    /// - Returns: false, changing nothing, once a Send has attached the screenshot.
+    @discardableResult
+    public func useMarkedUpScreenshot(_ png: Data) -> Bool {
+        guard !isScreenshotAttached else {
+            return false
+        }
         markedUpScreenshot = png
+        return true
     }
 
     /// The form as the core takes it.

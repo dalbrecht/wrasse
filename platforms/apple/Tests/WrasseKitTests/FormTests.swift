@@ -101,6 +101,21 @@ extension WrasseTests {
             #expect(prepared.attachments.map(\.bytes) == [edited])
         }
 
+        @Test func shouldLockMarkupOnceTheScreenshotIsAttached() throws {
+            let report = try openFormReport()
+            let model = ReportFormModel(report: report)
+            #expect(model.canMarkUp)
+            model.attachScreenshotOnce()
+            #expect(!model.canMarkUp)
+
+            // What a retry after a failed Send would find: the thumbnail stays what is sent.
+            let blurred = Fixtures.png + Data([0xB1])
+            #expect(!model.useMarkedUpScreenshot(blurred))
+            #expect(model.screenshotToSend == Fixtures.png)
+            let prepared = try Wrasse.prepare(report, form: model.reportForm)
+            #expect(prepared.attachments.map(\.bytes) == [Fixtures.png])
+        }
+
         @Test func shouldSendAReportWithoutAScreenshotWhenCaptureFails() throws {
             let model = ReportFormModel(report: try openFormReport(screenshot: nil))
             #expect(model.screenshotToSend == nil)
