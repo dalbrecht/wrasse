@@ -126,37 +126,43 @@ struct ULIDTests {
 }
 
 struct ShakeDetectorTests {
-    @Test func shouldCallThreeAlternatingJoltsAShake() {
+    /// One accelerometer sample: x, y and z in g, at a time in seconds.
+    typealias Sample = (x: Double, y: Double, z: Double, time: Double)
+
+    /// Feeds the samples to a fresh detector and returns what each one reported. The detector
+    /// is mutated outside `#expect`, which captures its operands as constants.
+    func feed(_ samples: [Sample]) -> [Bool] {
         var detector = ShakeDetector()
-        #expect(!detector.add(x: 2.5, y: 0, z: 0, at: 0.0))
-        #expect(!detector.add(x: -2.5, y: 0, z: 0, at: 0.2))
-        #expect(detector.add(x: 2.5, y: 0, z: 0, at: 0.4))
+        return samples.map { detector.add(x: $0.x, y: $0.y, z: $0.z, at: $0.time) }
+    }
+
+    @Test func shouldCallThreeAlternatingJoltsAShake() {
+        let results = feed([(2.5, 0, 0, 0.0), (-2.5, 0, 0, 0.2), (2.5, 0, 0, 0.4)])
+        #expect(results == [false, false, true])
     }
 
     @Test func shouldNotCountJoltsInOneDirection() {
-        var detector = ShakeDetector()
-        for step in 0..<6 {
-            #expect(!detector.add(x: 3, y: 0, z: 0, at: Double(step) * 0.1))
-        }
+        let results = feed((0..<6).map { (3, 0, 0, Double($0) * 0.1) })
+        #expect(!results.contains(true))
     }
 
     @Test func shouldIgnoreGentleMovementAndSlowJolts() {
-        var detector = ShakeDetector()
-        #expect(!detector.add(x: 1.2, y: -1, z: 0.5, at: 0.0))
-        #expect(!detector.add(x: 2.5, y: 0, z: 0, at: 0.0))
-        #expect(!detector.add(x: -2.5, y: 0, z: 0, at: 0.5))
-        #expect(!detector.add(x: 2.5, y: 0, z: 0, at: 1.4))
+        let results = feed([
+            (1.2, -1, 0.5, 0.0),
+            (2.5, 0, 0, 0.0),
+            (-2.5, 0, 0, 0.5),
+            (2.5, 0, 0, 1.4),
+        ])
+        #expect(!results.contains(true))
     }
 
     @Test func shouldRestAfterAShakeSoALongShakeOpensTheFormOnce() {
-        var detector = ShakeDetector()
-        var shakeSteps: [Int] = []
-        for step in 0..<20 {
+        let samples: [Sample] = (0..<20).map { step in
             let sign: Double = step.isMultiple(of: 2) ? 1 : -1
-            if detector.add(x: 0, y: 2.5 * sign, z: 0, at: Double(step) * 0.12) {
-                shakeSteps.append(step)
-            }
+            return (0, 2.5 * sign, 0, Double(step) * 0.12)
         }
+        let results = feed(samples)
+        let shakeSteps = results.indices.filter { results[$0] }
         // The third jolt shakes at 0.24 s and the rest lasts to 1.74 s; jolts from 1.8 s count.
         #expect(shakeSteps == [2, 17])
     }

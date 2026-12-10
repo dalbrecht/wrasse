@@ -61,7 +61,8 @@ struct ReportSessionTests {
         let queue = Fixtures.queueDirectory()
         _ = try ReportSession(configuration: Fixtures.configuration(queue: queue), testerToken: nil)
         var isDirectory: ObjCBool = false
-        #expect(FileManager.default.fileExists(atPath: queue.path, isDirectory: &isDirectory))
+        let exists = FileManager.default.fileExists(atPath: queue.path, isDirectory: &isDirectory)
+        #expect(exists)
         #expect(isDirectory.boolValue)
     }
 
