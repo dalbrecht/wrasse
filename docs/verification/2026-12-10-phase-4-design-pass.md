@@ -43,7 +43,7 @@
 | --- | --- |
 | `make ci-ui` | passes: Airframe lint (no findings, Apple outputs current), `starboard lint` and `gantry lint` with 0 errors and 0 warnings |
 | `node --test tests/*.test.mjs` | passes, including the CI routing test |
-| `make ci-standards` | passes |
+| `make ci-standards` | passes; the SPDX check now skips `*/Generated/*` as it already skipped `*/generated/*`, since Airframe writes the Swift file without a licence line |
 
 ## Not verified
 

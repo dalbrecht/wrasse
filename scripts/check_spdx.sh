@@ -14,7 +14,7 @@ done < <(find crates packages migrations conformance platforms examples scripts 
   -type f \( -name '*.rs' -o -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.sql' \
   -o -name '*.swift' -o -name '*.kt' -o -name '*.cs' -o -name '*.sh' \) \
   -not -path '*/node_modules/*' -not -path '*/coverage/*' -not -path '*/target/*' -not -path '*/dist/*' \
-  -not -path '*/generated/*' -not -path '*/.build/*' -not -path '*/build/*' -not -path '*/.gradle/*' 2>/dev/null | sort)
+  -not -path '*/generated/*' -not -path '*/Generated/*' -not -path '*/.build/*' -not -path '*/build/*' -not -path '*/.gradle/*' 2>/dev/null | sort)
 
 if [ "$missing" -ne 0 ]; then
   echo "error: the files above lack 'SPDX-License-Identifier: MIT OR Apache-2.0' in their first 3 lines; add it as a comment" >&2
