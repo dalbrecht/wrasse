@@ -1,6 +1,6 @@
 {
   "name": "@wrasse/web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Wrasse in-app feedback capture for web apps and previews.",
   "license": "MIT OR Apache-2.0",
   "repository": {
