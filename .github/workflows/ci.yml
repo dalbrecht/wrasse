@@ -130,6 +130,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: regen-patch-apple
+          retention-days: 3
           path: regen.patch
       - id: lane
         run: make ci-apple
@@ -141,6 +142,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: example-screenshots
+          retention-days: 3
           path: ${{ runner.temp }}/example-screenshots
           if-no-files-found: ignore
       - name: Record new snapshot baselines (regen label commits them, otherwise a patch)
@@ -160,6 +162,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: snapshot-baselines
+          retention-days: 3
           path: |
             snapshots.patch
             platforms/apple/Tests/WrasseKitTests/__Snapshots__/*.png
@@ -203,6 +206,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: regen-patch-android
+          retention-days: 3
           path: regen.patch
       - run: make ci-android
 
