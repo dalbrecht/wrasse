@@ -2199,6 +2199,7 @@ dependencies = [
 name = "wrasse-cli"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "rustls",
  "serde",
  "serde_json",

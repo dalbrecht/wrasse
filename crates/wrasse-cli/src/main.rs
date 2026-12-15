@@ -4,16 +4,17 @@
 use std::io::Write;
 use std::process::ExitCode;
 
-use wrasse_cli::cli::run;
+use wrasse_cli::cli::{Context, run};
 use wrasse_cli::http::UreqClient;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let outcome = run(
-        &arguments,
-        &|name| std::env::var(name).ok(),
-        UreqClient::default(),
-    );
+    let env = |name: &str| std::env::var(name).ok();
+    let context = Context {
+        env: &env,
+        now: jiff::Timestamp::now(),
+    };
+    let outcome = run(&arguments, context, UreqClient::default());
     // A closed pipe (`wrasse ... | head`) is not an error worth reporting.
     if !outcome.stdout.is_empty() {
         let _ = writeln!(std::io::stdout(), "{}", outcome.stdout);
